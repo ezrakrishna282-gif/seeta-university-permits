@@ -1,0 +1,126 @@
+﻿import React, { useEffect, useState } from 'react';
+import StudentPortal from './components/StudentPortal';
+import AdminDashboard from './components/AdminDashboard';
+import InvigilatorPortal from './components/InvigilatorPortal';
+import { apiRequest } from './api';
+
+export default function App() {
+  const [auth, setAuth] = useState(null);
+  const [panel, setPanel] = useState('STUDENT');
+  const [mode, setMode] = useState('LOGIN');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [verifyVal, setVerifyVal] = useState('');
+  const [msg, setMsg] = useState({ err: false, text: '' });
+  const [serviceStatus, setServiceStatus] = useState('starting');
+
+  useEffect(() => {
+    let active = true;
+    const checkService = () => apiRequest('/api/health')
+      .then(() => { if (active) setServiceStatus('ready'); })
+      .catch(() => { if (active) setServiceStatus('unavailable'); });
+    checkService();
+    const timer = window.setInterval(checkService, 5000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, []);
+
+  const switchCard = (p) => { setPanel(p); setMode('LOGIN'); setMsg({ err: false, text: '' }); setUsername(''); setPassword(''); setNewPassword(''); setVerifyVal(''); };
+
+  const submitForm = async (e) => {
+    e.preventDefault();
+    setMsg({ err: false, text: '' });
+    const url = mode === 'LOGIN' ? '/api/portal/login' : mode === 'CHANGE' ? '/api/portal/change-password' : '/api/portal/forgot-password';
+    const body = mode === 'LOGIN' ? { panel, username, password } : mode === 'CHANGE' ? { panel, username, currentPassword: password, newPassword } : { panel, username, verificationValue: verifyVal, newPassword };
+    try {
+      const data = await apiRequest(url, { method: 'POST', body: JSON.stringify(body) });
+      if (mode === 'LOGIN') setAuth(data);
+      else { setMsg({ err: false, text: data.message }); setPassword(''); setNewPassword(''); }
+    } catch (error) { setMsg({ err: true, text: error.message || 'Cannot connect to the local service.' }); }
+  };
+
+  const Watermark = () => (
+    <img src="./seeta.logo.png" alt="" style={{ position: 'fixed', top: '54%', left: '50%', transform: 'translate(-50%, -50%)', width: '430px', height: '430px', objectFit: 'contain', opacity: 0.05, pointerEvents: 'none', zIndex: 0 }} />
+  );
+
+  if (auth) {
+    return (
+      <div style={{ minHeight: '100vh', background: '#f0f4f8', position: 'relative' }}>
+        <Watermark />
+        <nav className="no-print" style={{ position: 'relative', zIndex: 2, background: '#091342', color: '#fff', padding: '12px 30px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '4px solid #b59a3a' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <img src="./seeta.logo.png" alt="" style={{ width: '48px', height: '48px', background: '#fff', padding: '3px', borderRadius: '6px', objectFit: 'contain' }} />
+            <div><h2 style={{ margin: 0, fontSize: '18px' }}>SEETA UNIVERSITY — {auth.role} PANEL</h2><small style={{ color: '#e2d18b' }}>Welcome, {auth.name}</small></div>
+          </div>
+          <button onClick={() => setAuth(null)} style={{ padding: '8px 16px', background: '#dc2626', color: '#fff', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: 'pointer' }}>Sign Out</button>
+        </nav>
+        <div style={{ position: 'relative', zIndex: 1, maxWidth: '1120px', margin: '25px auto', padding: '0 20px' }}>
+          {auth.role === 'ADMIN' && <AdminDashboard token={auth.token} />}
+          {auth.role === 'INVIGILATOR' && <InvigilatorPortal token={auth.token} name={auth.name} />}
+          {auth.role === 'STUDENT' && <StudentPortal regNo={auth.regNo} token={auth.token} />}
+        </div>
+      </div>
+    );
+  }
+
+  const labels = {
+    STUDENT: { u: 'Student Full Names (e.g. NABUKEERA JUSTINE)', p: 'Password (Registration Number)', v: 'Registration Number or Email' },
+    ADMIN: { u: 'Admin Username (ADMIN)', p: 'Admin Password', v: 'Directorate PIN (9999)' },
+    INVIGILATOR: { u: 'Invigilator Username (INVIGILATOR)', p: 'Invigilator Password', v: 'Directorate PIN (8888)' }
+  };
+
+  return (
+    <div style={{ minHeight: '100vh', background: '#f0f4f8', position: 'relative' }}>
+      <Watermark />
+      <header style={{ position: 'relative', zIndex: 2, background: '#091342', color: '#fff', padding: '14px 32px', display: 'flex', alignItems: 'center', gap: '14px', borderBottom: '4px solid #b59a3a' }}>
+        <img src="./seeta.logo.png" alt="" style={{ width: '54px', height: '54px', background: '#fff', padding: '4px', borderRadius: '8px', objectFit: 'contain' }} />
+        <div><h1 style={{ margin: 0, fontSize: '20px' }}>SEETA UNIVERSITY</h1><small style={{ color: '#e2d18b', fontWeight: 'bold', letterSpacing: '1px' }}>ACCENDE MENTIBUS • PERMIT VERIFICATION SYSTEM</small></div>
+      </header>
+      <div style={{ position: 'relative', zIndex: 1, maxWidth: '1020px', width: '92%', margin: '30px auto' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(215px, 1fr))', gap: '16px', marginBottom: '26px' }}>
+          {[['STUDENT', 'Student Panel', 'View tuition balance, clearance & print permit'], ['ADMIN', 'Admin Panel', 'Register students, special permits, suspend & staff'], ['INVIGILATOR', 'Invigilator Panel', 'Live camera QR scanner & hall audit reports'], ['HELP', 'Help', 'Login instructions & password recovery']].map(([id, title, desc]) => (
+            <div key={id} onClick={() => switchCard(id)} style={{ background: panel === id ? '#091342' : 'rgba(255,255,255,0.95)', color: panel === id ? '#fff' : '#091342', padding: '20px', borderRadius: '8px', cursor: 'pointer', border: panel === id ? '2px solid #b59a3a' : '1px solid #cbd5e1' }}>
+              <h3 style={{ margin: '0 0 6px', color: panel === id ? '#e2d18b' : '#091342' }}>{title}</h3>
+              <p style={{ margin: 0, fontSize: '13px', opacity: 0.85 }}>{desc}</p>
+            </div>
+          ))}
+        </div>
+        {panel === 'HELP' ? (
+          <div style={{ background: 'rgba(255,255,255,0.96)', padding: '26px', borderRadius: '8px', borderTop: '5px solid #b59a3a' }}>
+            <h2 style={{ marginTop: 0, color: '#091342' }}>System Help & User Guide</h2>
+            <h2 style={{ marginTop: 0, color: '#091342' }}>Examination Rules & Regulations</h2>
+            <ol>
+              <li>Bring your valid student identification and examination permit to every paper.</li>
+              <li>Arrive at the assigned venue before the examination start time and follow invigilator instructions.</li>
+              <li>Only sit papers assigned to your permit; report any timetable discrepancy to the Academic Registrar before the exam.</li>
+              <li>Mobile phones, smart devices, unauthorized notes, and communication during an examination are prohibited.</li>
+              <li>Do not leave the examination room without permission. Report suspected malpractice immediately.</li>
+              <li>Permit validity depends on current fee clearance, course registration, and absence of an academic hold.</li>
+            </ol>
+            <p>For access issues, contact the Academic Registrar. Passwords and recovery PINs are not displayed in this panel.</p>
+          </div>
+        ) : (
+          <div style={{ maxWidth: '440px', margin: '0 auto', background: 'rgba(255,255,255,0.97)', padding: '28px', borderRadius: '8px', borderTop: '5px solid #091342', boxShadow: '0 4px 14px rgba(0,0,0,0.08)' }}>
+            <div style={{ textAlign: 'center', marginBottom: '16px' }}>
+              <img src="./seeta.logo.png" alt="" style={{ width: '80px', height: '80px', objectFit: 'contain' }} />
+              <h3 style={{ margin: '8px 0 0', color: '#091342' }}>{mode === 'LOGIN' ? panel + ' PANEL LOGIN' : mode === 'CHANGE' ? 'CHANGE PASSWORD' : 'RESET PASSWORD'}</h3>
+            </div>
+            <form onSubmit={submitForm} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <input value={username} onChange={e => setUsername(e.target.value)} placeholder={labels[panel].u} required style={{ padding: '10px', borderRadius: '5px', border: '1px solid #cbd5e1' }} />
+              {mode === 'FORGOT' ? <input value={verifyVal} onChange={e => setVerifyVal(e.target.value)} placeholder={labels[panel].v} required style={{ padding: '10px', borderRadius: '5px', border: '1px solid #cbd5e1' }} /> : <input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder={mode === 'CHANGE' ? 'Current Password' : labels[panel].p} required style={{ padding: '10px', borderRadius: '5px', border: '1px solid #cbd5e1' }} />}
+              {mode !== 'LOGIN' && <input type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="New Password" required style={{ padding: '10px', borderRadius: '5px', border: '1px solid #cbd5e1' }} />}
+              <button type="submit" style={{ padding: '12px', background: '#091342', color: '#fff', border: 'none', borderRadius: '5px', fontWeight: 'bold', cursor: 'pointer' }}>{mode === 'LOGIN' ? 'Sign In' : 'Save New Password'}</button>
+            </form>
+            {msg.text && <div style={{ marginTop: '12px', padding: '10px', borderRadius: '5px', fontSize: '13px', fontWeight: 'bold', background: msg.err ? '#fee2e2' : '#dcfce7', color: msg.err ? '#991b1b' : '#14532d' }}>{msg.text}</div>}
+            <div style={{ marginTop: '16px', paddingTop: '12px', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
+              {mode !== 'LOGIN' ? <span onClick={() => setMode('LOGIN')} style={{ color: '#091342', fontWeight: 'bold', cursor: 'pointer' }}>Back to Login</span> : <><span onClick={() => setMode('FORGOT')} style={{ color: '#b59a3a', fontWeight: 'bold', cursor: 'pointer' }}>Forgot Password?</span><span onClick={() => setMode('CHANGE')} style={{ color: '#091342', fontWeight: 'bold', cursor: 'pointer' }}>Change Password</span></>}
+            </div>
+          </div>
+        )}
+        <p style={{ textAlign: 'center', color: serviceStatus === 'ready' ? '#166534' : '#9a3412', fontSize: '13px', fontWeight: 'bold' }}>
+          {serviceStatus === 'ready' ? 'Local database ready. Core services work without internet.' : serviceStatus === 'starting' ? 'Starting local services…' : 'Local service unavailable. Restart the application.'}
+        </p>
+      </div>
+    </div>
+  );
+}

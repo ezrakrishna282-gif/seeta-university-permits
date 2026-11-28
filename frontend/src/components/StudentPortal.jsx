@@ -1,0 +1,80 @@
+﻿import React, { useState, useEffect } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
+import { apiRequest, assetUrl } from '../api';
+
+export default function StudentPortal({ regNo, token }) {
+  const [data, setData] = useState(null);
+  const [err, setErr] = useState('');
+
+  useEffect(() => {
+    apiRequest('/api/student/' + encodeURIComponent(regNo), { token })
+      .then(setData)
+      .catch(error => setErr(error.message || 'Local service connection error.'));
+  }, [regNo, token]);
+
+  if (err) return <div style={{ padding: '20px', background: '#fee2e2', color: '#991b1b', borderRadius: '8px', fontWeight: 'bold' }}>{err}</div>;
+  if (!data) return <div>Loading Student Records...</div>;
+
+  const { student: s } = data;
+  const papers = data.papers || data.courses || [];
+  const billed = Number(s.total_fees || 1850000);
+  const paid = Number(s.amount_paid || 0);
+  const balance = Math.max(0, billed - paid);
+  const eligible = s.permit_status === 1 || s.permit_status === 2;
+
+  return (
+    <div>
+      <style>{`@media print { @page { size: A4 portrait; margin: 12mm; } body * { visibility: hidden !important; } .official-permit, .official-permit * { visibility: visible !important; } .official-permit { position: absolute !important; left: 0 !important; top: 0 !important; width: 100% !important; max-width: none !important; margin: 0 !important; box-shadow: none !important; } .no-print { display: none !important; } }`}</style>
+      <div className="no-print" style={{ background: 'rgba(255,255,255,0.96)', padding: '22px', borderRadius: '8px', marginBottom: '22px', borderLeft: '6px solid ' + (eligible ? '#16a34a' : '#dc2626'), boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+          <h3 style={{ margin: 0, color: '#091342' }}>Student Financial & Clearance Details</h3>
+          <span style={{ padding: '5px 12px', borderRadius: '20px', fontSize: '12px', fontWeight: 'bold', background: eligible ? '#dcfce7' : '#fee2e2', color: eligible ? '#14532d' : '#991b1b' }}>
+            {s.permit_status === 2 ? 'SPECIAL OVERRIDE PERMIT' : eligible ? 'ELIGIBLE - CLEARED' : 'NOT ELIGIBLE / SUSPENDED'}
+          </span>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '14px' }}>
+          <div style={{ background: '#f8fafc', padding: '14px', borderRadius: '6px', border: '1px solid #e2e8f0' }}><small style={{ color: '#64748b', fontWeight: 'bold' }}>TOTAL TUITION</small><h3 style={{ margin: '6px 0 0', color: '#091342' }}>UGX {billed.toLocaleString()}</h3></div>
+          <div style={{ background: '#f8fafc', padding: '14px', borderRadius: '6px', border: '1px solid #e2e8f0' }}><small style={{ color: '#64748b', fontWeight: 'bold' }}>AMOUNT PAID</small><h3 style={{ margin: '6px 0 0', color: '#15803d' }}>UGX {paid.toLocaleString()}</h3></div>
+          <div style={{ background: '#f8fafc', padding: '14px', borderRadius: '6px', border: '1px solid #e2e8f0' }}><small style={{ color: '#64748b', fontWeight: 'bold' }}>OUTSTANDING BALANCE</small><h3 style={{ margin: '6px 0 0', color: balance > 0 ? '#dc2626' : '#091342' }}>UGX {balance.toLocaleString()}</h3></div>
+        </div>
+      </div>
+
+      {!eligible ? (
+        <div style={{ padding: '20px', background: '#fee2e2', color: '#991b1b', borderRadius: '8px', border: '1px solid #f87171' }}>
+          <strong>Status: NOT ELIGIBLE / PERMIT SUSPENDED</strong>
+          <ul style={{ marginBottom: 0 }}>
+            {!s.fees_cleared && <li>Clear outstanding tuition fees (Balance: UGX {balance.toLocaleString()}).</li>}
+            {!s.course_registered && <li>Complete course registration.</li>}
+            {s.has_hold === 1 && <li>Contact the Academic Registrar about your active hold.</li>}
+          </ul>
+        </div>
+      ) : (
+        <div>
+          <button className="no-print" onClick={() => window.print()} style={{ marginBottom: '16px', padding: '10px 20px', background: '#091342', color: '#fff', border: 'none', borderRadius: '5px', fontWeight: 'bold', cursor: 'pointer' }}>Print Official Permit</button>
+          <div className="official-permit" style={{ border: '3px double #091342', borderRadius: '8px', padding: '26px', background: '#fff', maxWidth: '720px', margin: '0 auto', position: 'relative', overflow: 'hidden' }}>
+            <img src="./seeta.logo.png" alt="" style={{ position: 'absolute', top: '52%', left: '50%', transform: 'translate(-50%, -50%)', width: '250px', opacity: 0.08, pointerEvents: 'none' }} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', borderBottom: '2px solid #b59a3a', paddingBottom: '12px', marginBottom: '18px' }}>
+              <img src="./seeta.logo.png" alt="" style={{ width: '72px', height: '72px', objectFit: 'contain' }} />
+              <div><h2 style={{ margin: 0, color: '#091342' }}>SEETA UNIVERSITY — EXAM PERMIT 2026</h2><small style={{ color: '#b59a3a', fontWeight: 'bold' }}>{s.faculty_name}</small></div>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '18px', marginBottom: '18px' }}>
+              {s.photo_url ? <img src={assetUrl(s.photo_url)} alt="Student" style={{ width: '110px', height: '120px', objectFit: 'cover', border: '2px solid #091342', borderRadius: '4px' }} /> : <div style={{ width: '110px', height: '120px', border: '2px solid #091342', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px' }}>PASSPORT PHOTO</div>}
+              <div style={{ flex: 1, fontSize: '14px', lineHeight: '1.7' }}>
+                <p style={{ margin: 0 }}><strong>Name:</strong> {s.full_name}</p>
+                <p style={{ margin: 0 }}><strong>Reg No:</strong> {s.reg_no}</p>
+                <p style={{ margin: 0 }}><strong>Programme:</strong> {s.programme}</p>
+                <p style={{ margin: 0 }}><strong>Assigned Papers:</strong> {papers.length}</p>
+                <p style={{ margin: 0 }}><strong>Status:</strong> <span style={{ color: '#15803d', fontWeight: 'bold' }}>{s.permit_status === 2 ? 'SPECIAL OVERRIDE PERMIT' : 'ELIGIBLE - CLEARED'}</span></p>
+              </div>
+              <div style={{ textAlign: 'center' }}><QRCodeSVG value={s.reg_no} size={115} /><div style={{ fontSize: '10px', color: '#64748b', marginTop: '4px' }}>{s.reg_no}</div></div>
+            </div>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+              <thead><tr style={{ background: '#f8f5e6' }}><th style={{ padding: '8px', border: '1px solid #ccc' }}>Paper</th><th style={{ padding: '8px', border: '1px solid #ccc' }}>Course</th><th style={{ padding: '8px', border: '1px solid #ccc' }}>Date & Time</th><th style={{ padding: '8px', border: '1px solid #ccc' }}>Venue</th><th style={{ padding: '8px', border: '1px solid #ccc' }}>Lecturer</th><th style={{ padding: '8px', border: '1px solid #ccc' }}>Invigilator</th></tr></thead>
+              <tbody>{papers.map(p => <tr key={p.id || p.course_id}><td style={{ padding: '8px', border: '1px solid #ccc', fontWeight: 'bold' }}>{p.module_code || p.paper_code}<br />{p.module_name}</td><td style={{ padding: '8px', border: '1px solid #ccc' }}>{p.course_name || s.programme}</td><td style={{ padding: '8px', border: '1px solid #ccc' }}>{String(p.exam_date || '').split('T')[0]} @ {p.exam_time}</td><td style={{ padding: '8px', border: '1px solid #ccc' }}>{p.venue}</td><td style={{ padding: '8px', border: '1px solid #ccc' }}>{p.lecturer_name}</td><td style={{ padding: '8px', border: '1px solid #ccc' }}>{p.invigilator_name}</td></tr>)}</tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

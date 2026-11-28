@@ -1,0 +1,182 @@
+﻿import React, { useState, useEffect, useRef } from 'react';
+import { Html5Qrcode } from 'html5-qrcode';
+import { apiRequest, assetUrl } from '../api';
+
+export default function InvigilatorPortal({ token, name }) {
+  const [venue, setVenue] = useState('MAIN HALL A');
+  const [qrToken, setQrToken] = useState('');
+  const [res, setRes] = useState(null);
+  const [summary, setSummary] = useState(null);
+  const [cameraActive, setCameraActive] = useState(false);
+  const [cameraError, setCameraError] = useState('');
+  const [report, setReport] = useState({ invigilator_name: name || '', faculty_name: '', module_code: '', module_name: '', venue: 'MAIN HALL A', exam_date: '', present_count: 0, absent_count: 0, malpractice_notes: '', general_remarks: '' });
+  const [reportMessage, setReportMessage] = useState('');
+  const scannerRef = useRef(null);
+  const lastScanRef = useRef('');
+
+  const loadSummary = () => apiRequest('/api/reports/summary', { token }).then(setSummary).catch(error => setCameraError(error.message));
+
+  useEffect(() => {
+    loadSummary();
+    return () => { if (scannerRef.current) scannerRef.current.stop().catch(() => {}); };
+  }, [token]);
+
+  const verifyCode = async (codeToVerify) => {
+    const clean = (codeToVerify || '').trim();
+    if (!clean) return;
+    try {
+      setRes(await apiRequest('/api/invigilator/verify', { token, method: 'POST', body: JSON.stringify({ qrToken: clean, venue }) }));
+    } catch (error) {
+      setRes({ valid: false, message: error.message });
+    }
+    loadSummary();
+  };
+
+  const startPhoneCamera = async () => {
+    setCameraError('');
+    try {
+      const html5QrCode = new Html5Qrcode('qr-camera-box');
+      scannerRef.current = html5QrCode;
+      setCameraActive(true);
+      await html5QrCode.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 220, height: 220 } },
+        (decodedText) => {
+          if (decodedText !== lastScanRef.current) {
+            lastScanRef.current = decodedText;
+            setQrToken(decodedText);
+            verifyCode(decodedText);
+            setTimeout(() => { lastScanRef.current = ''; }, 4000);
+          }
+        },
+        () => {}
+      );
+    } catch {
+      setCameraActive(false);
+      setCameraError('Camera access blocked. Allow camera permission in browser settings.');
+    }
+  };
+
+  const stopPhoneCamera = async () => {
+    if (scannerRef.current) {
+      await scannerRef.current.stop().catch(() => {});
+      scannerRef.current = null;
+    }
+    setCameraActive(false);
+  };
+
+  const resetSession = async () => {
+    if (!window.confirm('Start a new session and clear scan attendance for all students?')) return;
+    try {
+      const d = await apiRequest('/api/invigilator/reset-session', { token, method: 'POST' });
+      setReportMessage(d.message);
+      loadSummary();
+    } catch (error) { setReportMessage(error.message); }
+  };
+
+  const submitReport = async (e) => {
+    e.preventDefault();
+    try {
+      const d = await apiRequest('/api/invigilator/reports', { token, method: 'POST', body: JSON.stringify(report) });
+      setReportMessage(d.message);
+    } catch (error) { setReportMessage(error.message); }
+  };
+
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+      <div style={{ background: 'rgba(255,255,255,0.96)', padding: '22px', borderRadius: '8px' }}>
+        <h3 style={{ marginTop: 0, color: '#091342' }}>1. Live Camera QR Permit Scanner</h3>
+        <div style={{ marginBottom: '12px' }}>
+          <label style={{ fontSize: '12px', fontWeight: 'bold', display: 'block', marginBottom: '4px' }}>Exam Venue:</label>
+          <input placeholder="Enter Exam Venue (e.g. MAIN HALL A)" value={venue} onChange={e => setVenue(e.target.value)} required style={{ width: '100%', padding: '9px', boxSizing: 'border-box' }} />
+        </div>
+
+        <div style={{ background: '#0f172a', borderRadius: '6px', padding: '10px', marginBottom: '12px', textAlign: 'center' }}>
+          <div id="qr-camera-box" style={{ width: '100%', minHeight: cameraActive ? '240px' : '0px' }}></div>
+          {!cameraActive ? (
+            <button type="button" onClick={startPhoneCamera} style={{ padding: '10px 18px', background: '#16a34a', color: '#fff', border: 'none', borderRadius: '5px', fontWeight: 'bold', cursor: 'pointer' }}>
+              Start Phone / Laptop Camera Scanner
+            </button>
+          ) : (
+            <button type="button" onClick={stopPhoneCamera} style={{ marginTop: '8px', padding: '8px 16px', background: '#dc2626', color: '#fff', border: 'none', borderRadius: '5px', fontWeight: 'bold', cursor: 'pointer' }}>
+              Stop Camera
+            </button>
+          )}
+          {cameraError && <div style={{ color: '#fca5a5', fontSize: '12px', marginTop: '8px' }}>{cameraError}</div>}
+        </div>
+
+        <form onSubmit={(e) => { e.preventDefault(); verifyCode(qrToken); }} style={{ display: 'flex', gap: '8px' }}>
+          <input placeholder="Or enter Reg No manually (e.g. 25/08/BSE/U/0022)" value={qrToken} onChange={e => setQrToken(e.target.value)} style={{ flex: 1, padding: '9px' }} />
+          <button type="submit" style={{ padding: '9px 16px', background: '#091342', color: '#fff', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: 'pointer' }}>Verify</button>
+        </form>
+
+        {res && (
+          <div style={{ marginTop: '14px', padding: '14px', borderRadius: '6px', background: res.valid ? '#dcfce7' : res.duplicate ? '#fef9c3' : '#fee2e2', border: '2px solid ' + (res.valid ? '#16a34a' : '#dc2626') }}>
+            <strong>{res.message}</strong>
+            {res.student && (
+              <div style={{ display: 'flex', gap: '12px', marginTop: '8px', alignItems: 'center', fontSize: '13px', lineHeight: '1.6' }}>
+                {res.student.photo_url && <img src={res.student.photo_url} alt="" style={{ width: '70px', height: '80px', objectFit: 'cover', borderRadius: '4px', border: '1px solid #091342' }} />}
+                <div>
+                  <div><strong>Name:</strong> {res.student.full_name}</div>
+                  <div><strong>Reg No:</strong> {res.student.reg_no}</div>
+                  <div><strong>Programme:</strong> {res.student.programme} | <strong>Paper:</strong> {res.student.paper_code}</div>
+                  <div><strong>Status:</strong> {res.student.permit_status === 2 ? 'SPECIAL PERMIT' : 'CLEARED'}</div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div style={{ background: 'rgba(255,255,255,0.96)', padding: '22px', borderRadius: '8px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+          <h3 style={{ margin: 0, color: '#091342' }}>2. Exam Permit Report & Logs</h3>
+          <button onClick={resetSession} style={{ padding: '6px 10px', background: '#b59a3a', color: '#091342', border: 'none', borderRadius: '4px', fontSize: '12px', fontWeight: 'bold', cursor: 'pointer' }}>New Exam Session</button>
+        </div>
+        {summary && (
+          <>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '14px', fontSize: '13px' }}>
+              <div style={{ background: '#f8fafc', padding: '10px', borderRadius: '4px' }}>Total Students: <strong>{summary.totalStudents}</strong></div>
+              <div style={{ background: '#dcfce7', padding: '10px', borderRadius: '4px' }}>Eligible Permits: <strong>{summary.eligible}</strong></div>
+              <div style={{ background: '#fef9c3', padding: '10px', borderRadius: '4px' }}>Special Permits: <strong>{summary.overrides}</strong></div>
+              <div style={{ background: '#fee2e2', padding: '10px', borderRadius: '4px' }}>Suspended/Unissued: <strong>{summary.suspended}</strong></div>
+            </div>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+              <thead><tr style={{ background: '#f8f5e6' }}><th style={{ padding: '6px', border: '1px solid #ddd' }}>Reg No</th><th style={{ padding: '6px', border: '1px solid #ddd' }}>Result</th><th style={{ padding: '6px', border: '1px solid #ddd' }}>Venue</th></tr></thead>
+              <tbody>{summary.logs.map(l => <tr key={l.log_id}><td style={{ padding: '6px', border: '1px solid #ddd' }}>{l.reg_no}</td><td style={{ padding: '6px', border: '1px solid #ddd', fontWeight: 'bold', color: l.result === 'APPROVED' ? '#15803d' : '#dc2626' }}>{l.result}</td><td style={{ padding: '6px', border: '1px solid #ddd' }}>{l.venue}</td></tr>)}</tbody>
+            </table>
+          </>
+        )}
+      </div>
+
+      <div style={{ background: 'rgba(255,255,255,0.96)', padding: '22px', borderRadius: '8px', gridColumn: '1 / -1' }}>
+        <h3 style={{ marginTop: 0, color: '#091342' }}>3. Submit Exam Report</h3>
+        <form onSubmit={submitReport} style={{ display: 'grid', gap: '12px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+            <input placeholder="Invigilator Name" value={report.invigilator_name} onChange={e => setReport({ ...report, invigilator_name: e.target.value })} style={{ padding: '9px' }} />
+            <input placeholder="Faculty Name" value={report.faculty_name} onChange={e => setReport({ ...report, faculty_name: e.target.value })} style={{ padding: '9px' }} />
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+            <input placeholder="Module Code" value={report.module_code} onChange={e => setReport({ ...report, module_code: e.target.value })} style={{ padding: '9px' }} />
+            <input placeholder="Module Name" value={report.module_name} onChange={e => setReport({ ...report, module_name: e.target.value })} style={{ padding: '9px' }} />
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+            <input placeholder="Exam Date" type="date" value={report.exam_date} onChange={e => setReport({ ...report, exam_date: e.target.value })} style={{ padding: '9px' }} />
+            <input placeholder="Venue" value={report.venue} onChange={e => setReport({ ...report, venue: e.target.value })} style={{ padding: '9px' }} />
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+            <input placeholder="Present Count" type="number" value={report.present_count} onChange={e => setReport({ ...report, present_count: e.target.value })} style={{ padding: '9px' }} />
+            <input placeholder="Absent Count" type="number" value={report.absent_count} onChange={e => setReport({ ...report, absent_count: e.target.value })} style={{ padding: '9px' }} />
+          </div>
+          <div style={{ display: 'grid', gap: '12px' }}>
+            <textarea placeholder="Malpractice Notes" value={report.malpractice_notes} onChange={e => setReport({ ...report, malpractice_notes: e.target.value })} style={{ padding: '9px', minHeight: '60px' }} />
+            <textarea placeholder="General Remarks" value={report.general_remarks} onChange={e => setReport({ ...report, general_remarks: e.target.value })} style={{ padding: '9px', minHeight: '60px' }} />
+          </div>
+          <button type="submit" style={{ padding: '10px 18px', background: '#091342', color: '#fff', border: 'none', borderRadius: '5px', fontWeight: 'bold', cursor: 'pointer' }}>
+            Submit Report
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Seeta University Permits</string>
+    <string name="title_activity_main">Seeta University Permits</string>
+    <string name="package_name">ug.ac.seeta.permits</string>
+    <string name="custom_url_scheme">ug.ac.seeta.permits</string>
+</resources>

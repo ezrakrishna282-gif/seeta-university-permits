@@ -1,0 +1,19 @@
+﻿services:
+  - type: web
+    name: seeta-university-permits
+    runtime: node
+    buildCommand: cd backend && npm install && cd ../frontend && npm install && npm run build
+    startCommand: node backend/server.js
+    envVars:
+      - key: PORT
+        value: 5000
+      - key: DB_HOST
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        value: permits.su
+      - key: QR_SECRET_KEY
+        generateValue: true

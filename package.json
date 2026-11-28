@@ -1,0 +1,46 @@
+{
+  "name": "seeta-university-exam-permit-system",
+  "version": "2.0.0",
+  "description": "Seeta University Examination Permit Verification System (Desktop Edition)",
+  "main": "electron-main.js",
+  "scripts": {
+    "build-ui": "cd frontend && npm.cmd run build",
+    "desktop:dev": "electron .",
+    "desktop:build": "cd frontend && npm.cmd run build && cd .. && electron-builder --win"
+  },
+  "build": {
+    "appId": "ug.ac.seeta.exampermits",
+    "productName": "Seeta University Exam Permits",
+    "icon": "build/seeta-logo.ico",
+    "win": {
+      "target": "nsis",
+      "icon": "build/seeta-logo.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "files": [
+      "electron-main.js",
+      "backend/**/*",
+      "frontend/dist/**/*",
+      "database/**/*",
+      "!backend/node_modules/.cache"
+    ]
+  },
+  "devDependencies": {
+    "electron": "^31.0.0",
+    "electron-builder": "^24.13.3"
+  },
+  "dependencies": {
+    "archiver-utils": "^2.1.0",
+    "dir-compare": "^3.3.0",
+    "lazystream": "^1.0.1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs"
+}

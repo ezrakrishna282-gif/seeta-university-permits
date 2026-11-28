@@ -1,0 +1,10 @@
+### 1. Test XAMPP Database Connection
+GET http://localhost:5000/api/health
+
+### 2. Generate Exam Permit
+POST http://localhost:5000/api/permits/generate
+Content-Type: application/json
+
+{
+  "studentId": "25/08/BSE/U/0022"
+}
