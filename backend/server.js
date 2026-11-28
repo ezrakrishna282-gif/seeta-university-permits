@@ -5,10 +5,11 @@ const cors = require('cors');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 const { all, dataDir, get, initDB, run, transaction } = require('./db');
 
 const app = express();
-const port = Number(process.env.PORT || 5000);
+const port = Number(process.env.PORT ?? 5000);
 const secret = process.env.QR_SECRET_KEY || 'seeta_uni_local_change_this_secret';
 const uploadsPath = path.join(dataDir, 'uploads');
 fs.mkdirSync(uploadsPath, { recursive: true });
@@ -43,6 +44,24 @@ const verifyAuth = (roles = []) => (req, res, next) => {
 
 const clean = (value) => String(value ?? '').trim();
 const dateOnly = (value) => value instanceof Date ? value.toISOString().slice(0, 10) : String(value ?? '').slice(0, 10);
+const hashPassword = (password) => {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `scrypt$${salt}$${hash}`;
+};
+const passwordMatches = (password, stored) => {
+  if (!stored) return false;
+  if (stored.startsWith('scrypt$')) {
+    const [, salt, hash] = stored.split('$');
+    if (!salt || !hash) return false;
+    const candidate = crypto.scryptSync(password, salt, 64);
+    const expected = Buffer.from(hash, 'hex');
+    return expected.length === candidate.length && crypto.timingSafeEqual(candidate, expected);
+  }
+  const candidate = Buffer.from(password);
+  const expected = Buffer.from(stored);
+  return candidate.length === expected.length && crypto.timingSafeEqual(candidate, expected);
+};
 
 app.get('/api/health', asyncRoute(async (_req, res) => {
   await initDB();
@@ -56,7 +75,8 @@ app.post('/api/portal/login', asyncRoute(async (req, res) => {
 
   if (panel === 'ADMIN' || panel === 'INVIGILATOR') {
     const staff = await get('SELECT username, full_name, password, role FROM su_staff WHERE upper(username)=upper(?) AND role=?', [userName, panel]);
-    if (!staff || staff.password !== pass) return res.status(401).json({ error: 'Invalid credentials.' });
+    if (!staff || !passwordMatches(pass, staff.password)) return res.status(401).json({ error: 'Invalid credentials.' });
+    if (!staff.password.startsWith('scrypt$')) await run('UPDATE su_staff SET password=? WHERE username=?', [hashPassword(pass), staff.username]);
     const token = jwt.sign({ role: panel, username: staff.username, name: staff.full_name }, secret, { expiresIn: '8h' });
     return res.json({ token, role: panel, name: staff.full_name, username: staff.username });
   }
@@ -64,8 +84,9 @@ app.post('/api/portal/login', asyncRoute(async (req, res) => {
   if (panel !== 'STUDENT') return res.status(400).json({ error: 'Invalid panel selected.' });
   const student = await get('SELECT * FROM su_students WHERE lower(full_name)=lower(?)', [userName]);
   if (!student) return res.status(404).json({ error: 'Student name not found.' });
-  const valid = student.custom_password ? pass === student.custom_password : pass.toUpperCase() === student.reg_no.toUpperCase();
+  const valid = student.custom_password ? passwordMatches(pass, student.custom_password) : pass.toUpperCase() === student.reg_no.toUpperCase();
   if (!valid) return res.status(401).json({ error: 'Invalid password.' });
+  if (student.custom_password && !student.custom_password.startsWith('scrypt$')) await run('UPDATE su_students SET custom_password=? WHERE reg_no=?', [hashPassword(pass), student.reg_no]);
   const token = jwt.sign({ role: 'STUDENT', regNo: student.reg_no, name: student.full_name }, secret, { expiresIn: '8h' });
   res.json({ token, role: 'STUDENT', regNo: student.reg_no, name: student.full_name });
 }));
@@ -77,17 +98,17 @@ app.post('/api/portal/change-password', asyncRoute(async (req, res) => {
 
   if (panel === 'ADMIN' || panel === 'INVIGILATOR') {
     const staff = await get('SELECT * FROM su_staff WHERE upper(username)=upper(?) AND role=?', [userName, panel]);
-    if (!staff || staff.password !== currentPassword) return res.status(401).json({ error: 'Current credentials incorrect.' });
-    await run('UPDATE su_staff SET password=? WHERE username=?', [newPassword, staff.username]);
+    if (!staff || !passwordMatches(clean(currentPassword), staff.password)) return res.status(401).json({ error: 'Current credentials incorrect.' });
+    await run('UPDATE su_staff SET password=? WHERE username=?', [hashPassword(clean(newPassword)), staff.username]);
     return res.json({ message: 'Password updated.' });
   }
 
   if (panel !== 'STUDENT') return res.status(400).json({ error: 'Invalid panel selected.' });
   const student = await get('SELECT * FROM su_students WHERE lower(full_name)=lower(?)', [userName]);
   if (!student) return res.status(404).json({ error: 'Student not found.' });
-  const valid = student.custom_password ? currentPassword === student.custom_password : clean(currentPassword).toUpperCase() === student.reg_no.toUpperCase();
+  const valid = student.custom_password ? passwordMatches(clean(currentPassword), student.custom_password) : clean(currentPassword).toUpperCase() === student.reg_no.toUpperCase();
   if (!valid) return res.status(401).json({ error: 'Current password incorrect.' });
-  await run('UPDATE su_students SET custom_password=? WHERE reg_no=?', [newPassword, student.reg_no]);
+  await run('UPDATE su_students SET custom_password=? WHERE reg_no=?', [hashPassword(clean(newPassword)), student.reg_no]);
   res.json({ message: 'Password updated.' });
 }));
 
@@ -100,14 +121,14 @@ app.post('/api/portal/forgot-password', asyncRoute(async (req, res) => {
   if (panel === 'ADMIN' || panel === 'INVIGILATOR') {
     const staff = await get('SELECT * FROM su_staff WHERE upper(username)=upper(?) AND role=?', [userName, panel]);
     if (!staff || !staff.security_pin || verify !== staff.security_pin) return res.status(401).json({ error: 'Recovery verification failed.' });
-    await run('UPDATE su_staff SET password=? WHERE username=?', [newPassword, staff.username]);
+    await run('UPDATE su_staff SET password=? WHERE username=?', [hashPassword(clean(newPassword)), staff.username]);
     return res.json({ message: 'Password reset.' });
   }
 
   if (panel !== 'STUDENT') return res.status(400).json({ error: 'Invalid panel selected.' });
   const student = await get('SELECT * FROM su_students WHERE lower(full_name)=lower(?) AND (upper(reg_no)=upper(?) OR lower(email)=lower(?))', [userName, verify, verify]);
   if (!student) return res.status(401).json({ error: 'Name must match the registered Registration Number or Email.' });
-  await run('UPDATE su_students SET custom_password=? WHERE reg_no=?', [newPassword, student.reg_no]);
+  await run('UPDATE su_students SET custom_password=? WHERE reg_no=?', [hashPassword(clean(newPassword)), student.reg_no]);
   res.json({ message: 'Password reset.' });
 }));
 
@@ -312,7 +333,12 @@ app.use((err, _req, res, _next) => {
 let server;
 async function startServer() {
   await initDB();
-  server = app.listen(port, '127.0.0.1', () => console.log(`Seeta Permit local API listening on http://127.0.0.1:${port}`));
+  server = app.listen(port, '127.0.0.1');
+  await new Promise((resolve, reject) => {
+    server.once('listening', resolve);
+    server.once('error', reject);
+  });
+  console.log(`Seeta Permit local API listening on http://127.0.0.1:${server.address().port}`);
   return server;
 }
 

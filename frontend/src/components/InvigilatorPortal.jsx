@@ -115,12 +115,13 @@ export default function InvigilatorPortal({ token, name }) {
             <strong>{res.message}</strong>
             {res.student && (
               <div style={{ display: 'flex', gap: '12px', marginTop: '8px', alignItems: 'center', fontSize: '13px', lineHeight: '1.6' }}>
-                {res.student.photo_url && <img src={res.student.photo_url} alt="" style={{ width: '70px', height: '80px', objectFit: 'cover', borderRadius: '4px', border: '1px solid #091342' }} />}
+                {res.student.photo_url && <img src={assetUrl(res.student.photo_url)} alt="Student" style={{ width: '70px', height: '80px', objectFit: 'cover', borderRadius: '4px', border: '1px solid #091342' }} />}
                 <div>
                   <div><strong>Name:</strong> {res.student.full_name}</div>
                   <div><strong>Reg No:</strong> {res.student.reg_no}</div>
-                  <div><strong>Programme:</strong> {res.student.programme} | <strong>Paper:</strong> {res.student.paper_code}</div>
+                  <div><strong>Programme:</strong> {res.student.programme}</div>
                   <div><strong>Status:</strong> {res.student.permit_status === 2 ? 'SPECIAL PERMIT' : 'CLEARED'}</div>
+                  {res.papers?.map(paper => <div key={paper.id}><strong>{paper.module_code}:</strong> {paper.module_name} / {paper.venue} / {paper.exam_time}</div>)}
                 </div>
               </div>
             )}
@@ -151,6 +152,7 @@ export default function InvigilatorPortal({ token, name }) {
 
       <div style={{ background: 'rgba(255,255,255,0.96)', padding: '22px', borderRadius: '8px', gridColumn: '1 / -1' }}>
         <h3 style={{ marginTop: 0, color: '#091342' }}>3. Submit Exam Report</h3>
+        {reportMessage && <p role="status">{reportMessage}</p>}
         <form onSubmit={submitReport} style={{ display: 'grid', gap: '12px' }}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
             <input placeholder="Invigilator Name" value={report.invigilator_name} onChange={e => setReport({ ...report, invigilator_name: e.target.value })} style={{ padding: '9px' }} />

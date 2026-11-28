@@ -4,16 +4,24 @@
   "description": "Seeta University Examination Permit Verification System (Desktop Edition)",
   "main": "electron-main.js",
   "scripts": {
-    "build-ui": "cd frontend && npm.cmd run build",
+    "build-ui": "npm.cmd --prefix frontend run build",
     "desktop:dev": "electron .",
-    "desktop:build": "cd frontend && npm.cmd run build && cd .. && electron-builder --win"
+    "desktop:build": "npm.cmd run build-ui && electron-builder --win nsis"
   },
   "build": {
     "appId": "ug.ac.seeta.exampermits",
     "productName": "Seeta University Exam Permits",
     "icon": "build/seeta-logo.ico",
+    "asar": true,
+    "asarUnpack": [
+      "node_modules/sql.js/dist/sql-wasm.wasm"
+    ],
+    "directories": {
+      "output": "release"
+    },
     "win": {
       "target": "nsis",
+      "arch": ["x64"],
       "icon": "build/seeta-logo.ico"
     },
     "nsis": {
@@ -27,17 +35,22 @@
       "backend/**/*",
       "frontend/dist/**/*",
       "database/**/*",
+      "!backend/.env",
+      "!backend/node_modules/**",
       "!backend/node_modules/.cache"
     ]
   },
   "devDependencies": {
-    "electron": "^31.0.0",
-    "electron-builder": "^24.13.3"
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0"
   },
   "dependencies": {
-    "archiver-utils": "^2.1.0",
-    "dir-compare": "^3.3.0",
-    "lazystream": "^1.0.1"
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "2.5.0",
+    "sql.js": "^1.10.3"
   },
   "keywords": [],
   "author": "",

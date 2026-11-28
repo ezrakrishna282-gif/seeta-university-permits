@@ -65,8 +65,8 @@ export default function App() {
 
   const labels = {
     STUDENT: { u: 'Student Full Names (e.g. NABUKEERA JUSTINE)', p: 'Password (Registration Number)', v: 'Registration Number or Email' },
-    ADMIN: { u: 'Admin Username (ADMIN)', p: 'Admin Password', v: 'Directorate PIN (9999)' },
-    INVIGILATOR: { u: 'Invigilator Username (INVIGILATOR)', p: 'Invigilator Password', v: 'Directorate PIN (8888)' }
+    ADMIN: { u: 'Admin Username (ADMIN)', p: 'Admin Password', v: 'Recovery PIN' },
+    INVIGILATOR: { u: 'Invigilator Username (INVIGILATOR)', p: 'Invigilator Password', v: 'Recovery PIN' }
   };
 
   return (
@@ -108,7 +108,7 @@ export default function App() {
             <form onSubmit={submitForm} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <input value={username} onChange={e => setUsername(e.target.value)} placeholder={labels[panel].u} required style={{ padding: '10px', borderRadius: '5px', border: '1px solid #cbd5e1' }} />
               {mode === 'FORGOT' ? <input value={verifyVal} onChange={e => setVerifyVal(e.target.value)} placeholder={labels[panel].v} required style={{ padding: '10px', borderRadius: '5px', border: '1px solid #cbd5e1' }} /> : <input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder={mode === 'CHANGE' ? 'Current Password' : labels[panel].p} required style={{ padding: '10px', borderRadius: '5px', border: '1px solid #cbd5e1' }} />}
-              {mode !== 'LOGIN' && <input type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="New Password" required style={{ padding: '10px', borderRadius: '5px', border: '1px solid #cbd5e1' }} />}
+              {mode !== 'LOGIN' && <input type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="New Password (at least 8 characters)" minLength={8} required style={{ padding: '10px', borderRadius: '5px', border: '1px solid #cbd5e1' }} />}
               <button type="submit" style={{ padding: '12px', background: '#091342', color: '#fff', border: 'none', borderRadius: '5px', fontWeight: 'bold', cursor: 'pointer' }}>{mode === 'LOGIN' ? 'Sign In' : 'Save New Password'}</button>
             </form>
             {msg.text && <div style={{ marginTop: '12px', padding: '10px', borderRadius: '5px', fontSize: '13px', fontWeight: 'bold', background: msg.err ? '#fee2e2' : '#dcfce7', color: msg.err ? '#991b1b' : '#14532d' }}>{msg.text}</div>}
