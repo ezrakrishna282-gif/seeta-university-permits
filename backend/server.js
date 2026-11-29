@@ -10,7 +10,7 @@ const app = express();
 app.use(express.json({ limit: '15mb' }));
 app.use(cors());
 const upload = multer({ dest: path.join(__dirname, 'uploads') });
-app.use('/uploads', express.static(path.join(__dirname, 'uploads'))); app.use(express.static(path.join(__dirname, '../frontend/dist')));
+app.use('/uploads', express.static(path.join(__dirname, 'uploads'))); app.use(express.static(path.join(__dirname, '../frontend/dist'))); app.use(express.static(path.join(__dirname, '../frontend/dist')));
 
 const pool = mysql.createPool({
   host: process.env.DB_HOST || '0.0.0.0',
@@ -131,6 +131,9 @@ app.get('/api/admin/reports', async (req,res) => { const [rows]=await pool.query
 app.get('/api/reports/summary', async (req,res) => { const [[total]]=await pool.query('SELECT COUNT(*) AS total FROM su_students'); const [[eligible]]=await pool.query('SELECT COUNT(*) AS eligible FROM su_students WHERE permit_status IN (1,2)'); const [[overrides]]=await pool.query('SELECT COUNT(*) AS overrides FROM su_students WHERE permit_status=2'); const [[suspended]]=await pool.query('SELECT COUNT(*) AS suspended FROM su_students WHERE permit_status=0'); const [logs]=await pool.query('SELECT * FROM su_audit_logs ORDER BY scan_time DESC LIMIT 100'); res.json({totalStudents:total.total,eligible:eligible.eligible,overrides:overrides.overrides,suspended:suspended.suspended,logs}); });
 app.post('/api/invigilator/reset-session', async (req,res) => { await pool.query('UPDATE su_students SET attended_exam=0'); await pool.query('DELETE FROM su_audit_logs'); res.json({message:'New exam session started.'}); });
 
-const PORT=Number(process.env.PORT||5000);
+app.get('*', (req, res) => { if (!req.path.startsWith('/api')) res.sendFile(path.join(__dirname, '../frontend/dist/index.html')); }); const PORT=Number(process.env.PORT||5000);
 app.listen(PORT,'0.0.0.0',()=>console.log('Seeta University API running on http://0.0.0.0:'+PORT));
+
+
+
 
