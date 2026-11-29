@@ -1,4 +1,5 @@
-﻿require('dotenv').config();
+﻿process.on('unhandledRejection', err => console.error('Handled Promise Error:', err.message));
+require('dotenv').config();
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const mysql = require('mysql2/promise');
@@ -133,6 +134,7 @@ app.post('/api/invigilator/reset-session', async (req,res) => { await pool.query
 
 app.get('*', (req, res) => { if (!req.path.startsWith('/api')) res.sendFile(path.join(__dirname, '../frontend/dist/index.html')); }); const PORT=Number(process.env.PORT||5000);
 app.listen(PORT,'0.0.0.0',()=>console.log('Seeta University API running on http://0.0.0.0:'+PORT));
+
 
 
 
