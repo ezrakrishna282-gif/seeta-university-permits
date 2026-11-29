@@ -1,5 +1,5 @@
 ﻿import React, { useState, useEffect } from 'react';
-import { QRCodeSVG } from 'qrcode.react';
+import { QRCodeCanvas } from 'qrcode.react';
 import { apiRequest, assetUrl } from '../api';
 
 export default function StudentPortal({ regNo, token }) {
@@ -66,7 +66,7 @@ export default function StudentPortal({ regNo, token }) {
                 <p style={{ margin: 0 }}><strong>Assigned Papers:</strong> {papers.length}</p>
                 <p style={{ margin: 0 }}><strong>Status:</strong> <span style={{ color: '#15803d', fontWeight: 'bold' }}>{s.permit_status === 2 ? 'SPECIAL OVERRIDE PERMIT' : 'ELIGIBLE - CLEARED'}</span></p>
               </div>
-              <div style={{ textAlign: 'center' }}><QRCodeSVG value={s.reg_no} size={115} marginSize={2} level='M' /><div style={{ fontSize: '10px', color: '#64748b', marginTop: '4px' }}>{s.reg_no}</div></div>
+              <div style={{ textAlign: 'center', flexShrink: 0, width: '134px', padding: '6px', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '4px' }}><QRCodeCanvas value={s.reg_no} size={240} marginSize={2} level='M' style={{ width: '116px', height: '116px', display: 'block', margin: '0 auto' }} /><div style={{ fontSize: '10px', color: '#091342', fontWeight: 'bold', marginTop: '4px' }}>{s.reg_no}</div></div>
             </div>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
               <thead><tr style={{ background: '#f8f5e6' }}><th style={{ padding: '8px', border: '1px solid #ccc' }}>Paper</th><th style={{ padding: '8px', border: '1px solid #ccc' }}>Course</th><th style={{ padding: '8px', border: '1px solid #ccc' }}>Date & Time</th><th style={{ padding: '8px', border: '1px solid #ccc' }}>Venue</th><th style={{ padding: '8px', border: '1px solid #ccc' }}>Type</th><th style={{ padding: '8px', border: '1px solid #ccc' }}>Lecturer</th><th style={{ padding: '8px', border: '1px solid #ccc' }}>Invigilator</th></tr></thead>
@@ -78,5 +78,6 @@ export default function StudentPortal({ regNo, token }) {
     </div>
   );
 }
+
 
 
