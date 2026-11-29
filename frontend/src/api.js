@@ -1,4 +1,4 @@
-﻿const API_BASE = (window.seetaConfig?.apiBase || import.meta.env.VITE_API_URL || 'https://onrender.com').replace(/\/$/, '');
+﻿const API_BASE = (window.seetaConfig?.apiBase || import.meta.env.VITE_API_URL || (window.location.protocol.startsWith('http') ? window.location.origin : 'https://seeta-university-permits.onrender.com')).replace(/\/$/, '');
 
 export function apiUrl(path) {
   return `${API_BASE}${path.startsWith('/') ? path : `/${path}`}`;
@@ -22,4 +22,5 @@ export async function apiRequest(path, { token, ...options } = {}) {
   if (!response.ok) throw new Error(payload.error || `Local service returned ${response.status}.`);
   return payload;
 }
+
 
