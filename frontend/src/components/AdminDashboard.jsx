@@ -5,11 +5,11 @@ export default function AdminDashboard({ token }) {
   const [tab, setTab] = useState('students');
   const [registry, setRegistry] = useState({ faculties: [], lecturers: [], invigilators: [], modules: [], students: [], papers: [], reports: [], logs: [] });
   const [msg, setMsg] = useState('');
-  const [student, setStudent] = useState({ reg_no: '', full_name: '', email: '', faculty_name: '', programme: 'BSc. Software Engineering', total_fees: 1850000, amount_paid: 1850000, photo_url: '', selectedModuleIds: [] });
+  const [student, setStudent] = useState({ reg_no: '', full_name: '', email: '', faculty_name: '', programme: 'BSc. Software Engineering', total_fees: 1850000, amount_paid: 1850000, photo_url: '', trimester: 'Trimester I', year_of_study: 'Year 1', course_duration: '3 Years', year_joined: '2025', selectedModuleIds: [] });
   const [faculty, setFaculty] = useState({ faculty_name: '', dean_name: '' });
   const [lecturer, setLecturer] = useState({ lecturer_name: '', faculty_name: '', email: '' });
   const [staff, setStaff] = useState({ username: '', full_name: '', password: '', security_pin: '', role: 'INVIGILATOR' });
-  const [module, setModule] = useState({ faculty_name: '', course_name: '', module_code: '', module_name: '', lecturer_name: '', invigilator_name: '', exam_date: '', exam_time: '', venue: '' });
+  const [module, setModule] = useState({ faculty_name: '', course_name: '', module_code: '', module_name: '', lecturer_name: '', invigilator_name: '', exam_date: '', exam_time: '', venue: '', paper_type: 'NORMAL' });
   const [studentSearch, setStudentSearch] = useState('');
   const [moduleSearch, setModuleSearch] = useState('');
   const [facultyFilter, setFacultyFilter] = useState('');
@@ -40,7 +40,7 @@ export default function AdminDashboard({ token }) {
     const next = {
       faculty_name: prompt('Faculty name', p.faculty_name), course_name: prompt('Course / programme', p.course_name), module_code: prompt('Module code', p.module_code),
       module_name: prompt('Module name', p.module_name), lecturer_name: prompt('Lecturer name', p.lecturer_name), invigilator_name: prompt('Invigilator name', p.invigilator_name),
-      exam_date: prompt('Exam date (YYYY-MM-DD)', p.exam_date?.slice(0, 10)), exam_time: prompt('Exam time', p.exam_time), venue: prompt('Exam venue', p.venue)
+      exam_date: prompt('Exam date (YYYY-MM-DD)', p.exam_date?.slice(0, 10)), exam_time: prompt('Exam time', p.exam_time), venue: prompt('Exam venue', p.venue), paper_type: prompt('Paper Type (NORMAL or RETAKE)', p.paper_type || 'NORMAL')
     };
     if (!next.module_name) return;
     try {
@@ -52,7 +52,7 @@ export default function AdminDashboard({ token }) {
   const addPaper = async (regNo) => {
     const p = {
       faculty_name: prompt('Faculty name'), course_name: prompt('Course / programme'), module_code: prompt('Module code'), module_name: prompt('Module name'),
-      lecturer_name: prompt('Lecturer name'), invigilator_name: prompt('Invigilator name'), exam_date: prompt('Exam date (YYYY-MM-DD)'), exam_time: prompt('Exam time'), venue: prompt('Exam venue')
+      lecturer_name: prompt('Lecturer name'), invigilator_name: prompt('Invigilator name'), exam_date: prompt('Exam date (YYYY-MM-DD)'), exam_time: prompt('Exam time'), venue: prompt('Exam venue'), paper_type: prompt('Paper Type (NORMAL or RETAKE)', 'NORMAL')
     };
     if (!p.module_name) return;
     try {
@@ -68,7 +68,7 @@ export default function AdminDashboard({ token }) {
   };
 
   const editStudent = async (s) => {
-    const next = { ...s, full_name: prompt('Student full name', s.full_name), email: prompt('Email', s.email), faculty_name: prompt('Faculty', s.faculty_name), programme: prompt('Programme', s.programme), total_fees: prompt('Total fees', s.total_fees), amount_paid: prompt('Amount paid', s.amount_paid), course_registered: s.course_registered, has_hold: s.has_hold };
+    const next = { ...s, full_name: prompt('Student full name', s.full_name), email: prompt('Email', s.email), faculty_name: prompt('Faculty', s.faculty_name), programme: prompt('Programme', s.programme), trimester: prompt('Trimester', s.trimester || 'Trimester I'), year_of_study: prompt('Year of Study', s.year_of_study || 'Year 1'), course_duration: prompt('Course Duration', s.course_duration || '3 Years'), year_joined: prompt('Year Joined Campus', s.year_joined || '2025'), total_fees: prompt('Total fees', s.total_fees), amount_paid: prompt('Amount paid', s.amount_paid), course_registered: s.course_registered, has_hold: s.has_hold };
     if (!next.full_name) return;
     try {
       const result = await apiRequest('/api/admin/students/' + encodeURIComponent(s.reg_no), { token, method: 'PUT', body: JSON.stringify(next) });
@@ -94,7 +94,7 @@ export default function AdminDashboard({ token }) {
   const exportAttendance = () => {
     const rows = registry.students.flatMap(student => {
       const papers = registry.papers.filter(paper => paper.reg_no === student.reg_no);
-      return (papers.length ? papers : [{ module_code: '', module_name: '', exam_date: '', exam_time: '', venue: '' }]).map(paper => [student.reg_no, student.full_name, student.faculty_name, student.programme, paper.module_code, paper.module_name, paper.exam_date ? String(paper.exam_date).slice(0,10) : '', paper.exam_time || '', paper.venue || '', student.permit_status === 2 ? 'PROVISIONAL OVERRIDE' : student.permit_status === 1 ? 'CLEARED' : 'BLOCKED']);
+      return (papers.length ? papers : [{ module_code: '', module_name: '', exam_date: '', exam_time: '', venue: '', paper_type: 'NORMAL' }]).map(paper => [student.reg_no, student.full_name, student.faculty_name, student.programme, paper.module_code, paper.module_name, paper.exam_date ? String(paper.exam_date).slice(0,10) : '', paper.exam_time || '', paper.venue || '', student.permit_status === 2 ? 'PROVISIONAL OVERRIDE' : student.permit_status === 1 ? 'CLEARED' : 'BLOCKED']);
     });
     downloadCSV('seeta-attendance.csv', ['Registration Number','Student Name','Faculty','Programme','Module Code','Module Name','Exam Date','Exam Time','Venue','Permit Status'], rows);
   };
@@ -153,7 +153,7 @@ export default function AdminDashboard({ token }) {
           <input placeholder="Programme / Course" value={student.programme} onChange={e => setStudent({...student, programme:e.target.value})} />
           <input type="number" placeholder="Total fees" value={student.total_fees} onChange={e => setStudent({...student,total_fees:e.target.value})} />
           <input type="number" placeholder="Amount paid" value={student.amount_paid} onChange={e => setStudent({...student,amount_paid:e.target.value})} />
-          <select multiple value={student.selectedModuleIds} onChange={e => setStudent({...student, selectedModuleIds:[...e.target.selectedOptions].map(o=>o.value)})} style={{ minHeight: '75px' }}>{registry.modules.map(m => <option key={m.module_id} value={m.module_id}>{m.module_code} - {m.module_name}</option>)}</select>
+          <select value={student.trimester||'Trimester I'} onChange={e=>setStudent({...student,trimester:e.target.value})}><option>Trimester I</option><option>Trimester II</option><option>Trimester III</option></select><select value={student.year_of_study||'Year 1'} onChange={e=>setStudent({...student,year_of_study:e.target.value})}><option>Year 1</option><option>Year 2</option><option>Year 3</option><option>Year 4</option><option>Year 5</option></select><select value={student.course_duration||'3 Years'} onChange={e=>setStudent({...student,course_duration:e.target.value})}><option>2 Years</option><option>3 Years</option><option>4 Years</option><option>5 Years</option></select><input placeholder='Year Joined (e.g. 2025)' value={student.year_joined||''} onChange={e=>setStudent({...student,year_joined:e.target.value})} /><select multiple value={student.selectedModuleIds} onChange={e => setStudent({...student, selectedModuleIds:[...e.target.selectedOptions].map(o=>o.value)})} style={{ minHeight: '75px' }}>{registry.modules.map(m => <option key={m.module_id} value={m.module_id}>{m.module_code} - {m.module_name}</option>)}</select>
           <input type="file" accept="image/*" onChange={uploadPhoto} />
           {student.photo_url && <img src={assetUrl(student.photo_url)} alt="Student" style={{ width:'70px',height:'80px',objectFit:'cover' }} />}
           <button style={{ gridColumn: '1/-1', padding:'10px', background:'#091342', color:'#fff', border:0, borderRadius:'5px', fontWeight:'bold' }}>Register Student</button>
@@ -235,3 +235,4 @@ export default function AdminDashboard({ token }) {
     </div>
   );
 }
+

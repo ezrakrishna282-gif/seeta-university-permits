@@ -51,7 +51,7 @@ export default function StudentPortal({ regNo, token }) {
       ) : (
         <div>
           <button className="no-print" onClick={() => window.print()} style={{ marginBottom: '16px', padding: '10px 20px', background: '#091342', color: '#fff', border: 'none', borderRadius: '5px', fontWeight: 'bold', cursor: 'pointer' }}>Print Official Permit</button>
-          <div className="official-permit" style={{ border: '3px double #091342', borderRadius: '8px', padding: '26px', background: '#fff', maxWidth: '720px', margin: '0 auto', position: 'relative', overflow: 'hidden' }}>
+          <div className="official-permit" style={{ border: '3px double #091342', borderRadius: '8px', padding: '26px', background: '#fff', maxWidth: '720px', margin: '0 auto', position: 'relative', overflow: 'visible' }}>
             <img src="./seeta.logo.png" alt="" style={{ position: 'absolute', top: '52%', left: '50%', transform: 'translate(-50%, -50%)', width: '250px', opacity: 0.08, pointerEvents: 'none' }} />
             <div style={{ display: 'flex', alignItems: 'center', gap: '16px', borderBottom: '2px solid #b59a3a', paddingBottom: '12px', marginBottom: '18px' }}>
               <img src="./seeta.logo.png" alt="" style={{ width: '72px', height: '72px', objectFit: 'contain' }} />
@@ -62,15 +62,15 @@ export default function StudentPortal({ regNo, token }) {
               <div style={{ flex: 1, fontSize: '14px', lineHeight: '1.7' }}>
                 <p style={{ margin: 0 }}><strong>Name:</strong> {s.full_name}</p>
                 <p style={{ margin: 0 }}><strong>Reg No:</strong> {s.reg_no}</p>
-                <p style={{ margin: 0 }}><strong>Programme:</strong> {s.programme}</p>
+                <p style={{ margin: 0 }}><strong>Programme:</strong> {s.programme} ({s.course_duration || '3 Years'})</p><p style={{ margin: 0 }}><strong>Academic Level:</strong> {s.year_of_study || 'Year 1'} • {s.trimester || 'Trimester I'}</p><p style={{ margin: 0 }}><strong>Year Joined Campus:</strong> {s.year_joined || '2025'}</p>
                 <p style={{ margin: 0 }}><strong>Assigned Papers:</strong> {papers.length}</p>
                 <p style={{ margin: 0 }}><strong>Status:</strong> <span style={{ color: '#15803d', fontWeight: 'bold' }}>{s.permit_status === 2 ? 'SPECIAL OVERRIDE PERMIT' : 'ELIGIBLE - CLEARED'}</span></p>
               </div>
-              <div style={{ textAlign: 'center' }}><QRCodeSVG value={s.reg_no} size={115} /><div style={{ fontSize: '10px', color: '#64748b', marginTop: '4px' }}>{s.reg_no}</div></div>
+              <div style={{ textAlign: 'center' }}><QRCodeSVG value={s.reg_no} size={115} marginSize={2} level='M' /><div style={{ fontSize: '10px', color: '#64748b', marginTop: '4px' }}>{s.reg_no}</div></div>
             </div>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
-              <thead><tr style={{ background: '#f8f5e6' }}><th style={{ padding: '8px', border: '1px solid #ccc' }}>Paper</th><th style={{ padding: '8px', border: '1px solid #ccc' }}>Course</th><th style={{ padding: '8px', border: '1px solid #ccc' }}>Date & Time</th><th style={{ padding: '8px', border: '1px solid #ccc' }}>Venue</th><th style={{ padding: '8px', border: '1px solid #ccc' }}>Lecturer</th><th style={{ padding: '8px', border: '1px solid #ccc' }}>Invigilator</th></tr></thead>
-              <tbody>{papers.map(p => <tr key={p.id || p.course_id}><td style={{ padding: '8px', border: '1px solid #ccc', fontWeight: 'bold' }}>{p.module_code || p.paper_code}<br />{p.module_name}</td><td style={{ padding: '8px', border: '1px solid #ccc' }}>{p.course_name || s.programme}</td><td style={{ padding: '8px', border: '1px solid #ccc' }}>{String(p.exam_date || '').split('T')[0]} @ {p.exam_time}</td><td style={{ padding: '8px', border: '1px solid #ccc' }}>{p.venue}</td><td style={{ padding: '8px', border: '1px solid #ccc' }}>{p.lecturer_name}</td><td style={{ padding: '8px', border: '1px solid #ccc' }}>{p.invigilator_name}</td></tr>)}</tbody>
+              <thead><tr style={{ background: '#f8f5e6' }}><th style={{ padding: '8px', border: '1px solid #ccc' }}>Paper</th><th style={{ padding: '8px', border: '1px solid #ccc' }}>Course</th><th style={{ padding: '8px', border: '1px solid #ccc' }}>Date & Time</th><th style={{ padding: '8px', border: '1px solid #ccc' }}>Venue</th><th style={{ padding: '8px', border: '1px solid #ccc' }}>Type</th><th style={{ padding: '8px', border: '1px solid #ccc' }}>Lecturer</th><th style={{ padding: '8px', border: '1px solid #ccc' }}>Invigilator</th></tr></thead>
+              <tbody>{papers.map(p => <tr key={p.id || p.course_id}><td style={{ padding: '8px', border: '1px solid #ccc', fontWeight: 'bold' }}>{p.module_code || p.paper_code}<br />{p.module_name}</td><td style={{ padding: '8px', border: '1px solid #ccc' }}>{p.course_name || s.programme}</td><td style={{ padding: '8px', border: '1px solid #ccc' }}>{String(p.exam_date || '').split('T')[0]} @ {p.exam_time}</td><td style={{ padding: '8px', border: '1px solid #ccc' }}>{p.venue}</td><td style={{ padding: '8px', border: '1px solid #ccc', fontWeight: 'bold', color: p.paper_type === 'RETAKE' ? '#dc2626' : '#15803d' }}>{p.paper_type || 'NORMAL'}</td><td style={{ padding: '8px', border: '1px solid #ccc' }}>{p.lecturer_name}</td><td style={{ padding: '8px', border: '1px solid #ccc' }}>{p.invigilator_name}</td></tr>)}</tbody>
             </table>
           </div>
         </div>
@@ -78,3 +78,4 @@ export default function StudentPortal({ regNo, token }) {
     </div>
   );
 }
+
