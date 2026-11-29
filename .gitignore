@@ -5,3 +5,5 @@ frontend/dist/
 dist/
 .env
 backend/.env
+
+release/

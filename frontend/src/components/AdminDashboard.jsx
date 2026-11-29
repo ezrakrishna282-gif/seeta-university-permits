@@ -3,13 +3,17 @@ import { apiRequest, assetUrl } from '../api';
 
 export default function AdminDashboard({ token }) {
   const [tab, setTab] = useState('students');
-  const [registry, setRegistry] = useState({ faculties: [], lecturers: [], invigilators: [], modules: [], students: [], papers: [], reports: [] });
+  const [registry, setRegistry] = useState({ faculties: [], lecturers: [], invigilators: [], modules: [], students: [], papers: [], reports: [], logs: [] });
   const [msg, setMsg] = useState('');
   const [student, setStudent] = useState({ reg_no: '', full_name: '', email: '', faculty_name: '', programme: 'BSc. Software Engineering', total_fees: 1850000, amount_paid: 1850000, photo_url: '', selectedModuleIds: [] });
   const [faculty, setFaculty] = useState({ faculty_name: '', dean_name: '' });
   const [lecturer, setLecturer] = useState({ lecturer_name: '', faculty_name: '', email: '' });
   const [staff, setStaff] = useState({ username: '', full_name: '', password: '', security_pin: '', role: 'INVIGILATOR' });
   const [module, setModule] = useState({ faculty_name: '', course_name: '', module_code: '', module_name: '', lecturer_name: '', invigilator_name: '', exam_date: '', exam_time: '', venue: '' });
+  const [studentSearch, setStudentSearch] = useState('');
+  const [moduleSearch, setModuleSearch] = useState('');
+  const [facultyFilter, setFacultyFilter] = useState('');
+  const [liveAudit, setLiveAudit] = useState([]);
 
   const load = () => apiRequest('/api/admin/registry', { token }).then(setRegistry).catch(error => setMsg(error.message));
   useEffect(() => { load(); }, [token]);
@@ -79,6 +83,43 @@ export default function AdminDashboard({ token }) {
     } catch (error) { setMsg(error.message); }
   };
 
+  const downloadCSV = (filename, headers, rows) => {
+    const escape = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+    const csv = [headers.map(escape).join(','), ...rows.map(row => row.map(escape).join(','))].join('\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+    const link = document.createElement('a');
+    link.href = url; link.download = filename; link.click(); URL.revokeObjectURL(url);
+  };
+
+  const exportAttendance = () => {
+    const rows = registry.students.flatMap(student => {
+      const papers = registry.papers.filter(paper => paper.reg_no === student.reg_no);
+      return (papers.length ? papers : [{ module_code: '', module_name: '', exam_date: '', exam_time: '', venue: '' }]).map(paper => [student.reg_no, student.full_name, student.faculty_name, student.programme, paper.module_code, paper.module_name, paper.exam_date ? String(paper.exam_date).slice(0,10) : '', paper.exam_time || '', paper.venue || '', student.permit_status === 2 ? 'PROVISIONAL OVERRIDE' : student.permit_status === 1 ? 'CLEARED' : 'BLOCKED']);
+    });
+    downloadCSV('seeta-attendance.csv', ['Registration Number','Student Name','Faculty','Programme','Module Code','Module Name','Exam Date','Exam Time','Venue','Permit Status'], rows);
+  };
+
+  const exportReports = () => downloadCSV('seeta-registrar-reports.csv', ['Invigilator','Faculty','Module Code','Module Name','Venue','Exam Date','Present','Absent','Malpractice','Remarks'], registry.reports.map(report => [report.invigilator_name, report.faculty_name, report.module_code, report.module_name, report.venue, report.exam_date ? String(report.exam_date).slice(0,10) : '', report.present_count, report.absent_count, report.malpractice_notes, report.general_remarks]));
+
+  const exportAudit = () => downloadCSV('seeta-scan-audit.csv', ['Timestamp','Registration Number','Venue','Result','QR Token'], liveAudit.map(log => [log.scan_time, log.reg_no, log.venue, log.result, log.qr_token]));
+
+  const importStudentsCSV = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      const lines = (await file.text()).split(/\r?\n/).filter(line => line.trim());
+      if (lines.length < 2) throw new Error('CSV must include a header row and at least one student.');
+      const headers = lines[0].split(',').map(value => value.trim().replace(/^"|"$/g, '').toLowerCase());
+      const students = lines.slice(1).map(line => {
+        const values = line.match(/("[^"]*(?:""[^"]*)*"|[^,]+)/g)?.map(value => value.replace(/^"|"$/g, '').replace(/""/g, '"').trim()) || [];
+        const row = {}; headers.forEach((header,index) => { row[header]=values[index] || ''; });
+        return { reg_no: row.reg_no || row.registration_number || row.regno, full_name: row.full_name || row.name, email: row.email, faculty_name: row.faculty_name || row.faculty, programme: row.programme, total_fees: row.total_fees || row.totalfees || 1850000, amount_paid: row.amount_paid || row.amountpaid || 0, photo_url: row.photo_url || '' };
+      });
+      const result = await apiRequest('/api/admin/students/import', { token, method:'POST', body:JSON.stringify({ students }) });
+      setMsg(result.message); load();
+    } catch (error) { setMsg(error.message); }
+  };
+
   const printReport = (report) => {
     const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
     const win = window.open('', '_blank');
@@ -86,7 +127,15 @@ export default function AdminDashboard({ token }) {
     win.document.write(`<html><head><title>Exam Attendance Report</title></head><body><h2>SEETA UNIVERSITY - EXAMINATION REPORT</h2><p><b>Invigilator:</b> ${escapeHtml(report.invigilator_name)}</p><p><b>Faculty:</b> ${escapeHtml(report.faculty_name)}</p><p><b>Module:</b> ${escapeHtml(report.module_code)} - ${escapeHtml(report.module_name)}</p><p><b>Venue:</b> ${escapeHtml(report.venue)}</p><p><b>Exam date:</b> ${escapeHtml(String(report.exam_date).slice(0,10))}</p><p><b>Present:</b> ${escapeHtml(report.present_count)}</p><p><b>Absent:</b> ${escapeHtml(report.absent_count)}</p><p><b>Malpractice:</b> ${escapeHtml(report.malpractice_notes)}</p><p><b>Remarks:</b> ${escapeHtml(report.general_remarks)}</p><script>print()<\/script></body></html>`); win.document.close();
   };
 
-  const tabs = [['students','Students & Permits'],['registry','Faculties, Lecturers & Modules'],['reports','Attendance Reports']];
+  const tabs = [['students','Students & Permits'],['registry','Faculties, Lecturers & Modules'],['reports','Attendance Reports'],['audit','Live Scan Audit Log']];
+  const totalStudents = registry.students.length;
+  const clearedStudents = registry.students.filter(student => student.permit_status === 1 || student.permit_status === 2).length;
+  const blockedStudents = registry.students.filter(student => student.permit_status === 0).length;
+  const today = new Date().toISOString().slice(0,10);
+  const verifiedToday = liveAudit.filter(log => log.result === 'APPROVED' && String(log.scan_time || '').slice(0,10) === today).length;
+  const filteredStudents = registry.students.filter(student => (!facultyFilter || student.faculty_name === facultyFilter) && (!studentSearch || [student.full_name,student.reg_no,student.programme].join(' ').toLowerCase().includes(studentSearch.toLowerCase())));
+  const filteredModules = registry.modules.filter(module => !moduleSearch || [module.module_code,module.module_name,module.course_name,module.venue].join(' ').toLowerCase().includes(moduleSearch.toLowerCase()));
+
   return (
     <div>
       {msg && <div style={{ padding: '10px', marginBottom: '12px', background: '#dcfce7', color: '#14532d', borderRadius: '5px', fontWeight: 'bold' }}>{msg}</div>}
@@ -113,7 +162,7 @@ export default function AdminDashboard({ token }) {
         <div style={{ background:'#fff', padding:'18px', borderRadius:'8px', overflowX:'auto' }}>
           <h3>Student Permits</h3>
           <table style={{ width:'100%', borderCollapse:'collapse', fontSize:'13px' }}><thead><tr style={{ background:'#f8f5e6' }}>{['Student','Faculty','Status','Papers','Actions'].map(h => <th key={h} style={{padding:'8px',border:'1px solid #ddd'}}>{h}</th>)}</tr></thead><tbody>
-          {registry.students.map(s => <tr key={s.reg_no}><td style={{padding:'8px',border:'1px solid #ddd'}}><b>{s.full_name}</b><br />{s.reg_no}</td><td style={{padding:'8px',border:'1px solid #ddd'}}>{s.faculty_name}</td><td style={{padding:'8px',border:'1px solid #ddd'}}>{s.permit_status === 2 ? 'SPECIAL OVERRIDE' : s.permit_status === 1 ? 'ELIGIBLE' : 'SUSPENDED'}</td><td style={{padding:'8px',border:'1px solid #ddd'}}>{registry.papers.filter(p=>p.reg_no===s.reg_no).map(p => <div key={p.id}><b>{p.module_code}</b> - {p.module_name} <button onClick={()=>editPaper(p)}>Edit</button> <button onClick={()=>removePaper(p.id)}>Remove</button></div>)}</td><td style={{padding:'8px',border:'1px solid #ddd'}}><button onClick={()=>editStudent(s)}>Edit Student</button> <button onClick={()=>addPaper(s.reg_no)}>Add Paper</button> <button onClick={()=>action(s.reg_no,'OVERRIDE')}>Override</button> <button onClick={()=>action(s.reg_no,'SUSPEND')}>Suspend</button></td></tr>)}
+          {registry.students.filter(s => (!facultyFilter || s.faculty_name === facultyFilter) && (!studentSearch || [s.full_name,s.reg_no,s.programme].join(' ').toLowerCase().includes(studentSearch.toLowerCase()))).map(s => <tr key={s.reg_no}><td style={{padding:'8px',border:'1px solid #ddd'}}><b>{s.full_name}</b><br />{s.reg_no}</td><td style={{padding:'8px',border:'1px solid #ddd'}}>{s.faculty_name}</td><td style={{padding:'8px',border:'1px solid #ddd'}}>{s.permit_status === 2 ? 'SPECIAL OVERRIDE' : s.permit_status === 1 ? 'ELIGIBLE' : 'SUSPENDED'}</td><td style={{padding:'8px',border:'1px solid #ddd'}}>{registry.papers.filter(p=>p.reg_no===s.reg_no).map(p => <div key={p.id}><b>{p.module_code}</b> - {p.module_name} <button onClick={()=>editPaper(p)}>Edit</button> <button onClick={()=>removePaper(p.id)}>Remove</button></div>)}</td><td style={{padding:'8px',border:'1px solid #ddd'}}><button onClick={()=>editStudent(s)}>Edit Student</button> <button onClick={()=>addPaper(s.reg_no)}>Add Paper</button> <button onClick={()=>action(s.reg_no,'OVERRIDE')}>Override</button> <button onClick={()=>action(s.reg_no,'SUSPEND')}>Suspend</button></td></tr>)}
           </tbody></table>
         </div>
       </div>}
@@ -128,12 +177,61 @@ export default function AdminDashboard({ token }) {
           <select value={staff.role} onChange={e=>setStaff({...staff,role:e.target.value})}><option value="INVIGILATOR">Invigilator</option><option value="ADMIN">Admin</option></select>
           <button>Create account</button>
         </form>
-        <form onSubmit={e=>{e.preventDefault();post((import.meta.env.VITE_API_URL || (window.location.protocol + '//' + window.location.hostname + ':5000')) + '/api/admin/faculties',faculty)}} style={{background:'#fff',padding:'16px',borderRadius:'8px',display:'flex',flexDirection:'column',gap:'8px'}}><h3>Register Faculty</h3><input placeholder="Faculty name" value={faculty.faculty_name} onChange={e=>setFaculty({...faculty,faculty_name:e.target.value})} required/><input placeholder="Dean name" value={faculty.dean_name} onChange={e=>setFaculty({...faculty,dean_name:e.target.value})}/><button>Save Faculty</button></form>
-        <form onSubmit={e=>{e.preventDefault();post((import.meta.env.VITE_API_URL || (window.location.protocol + '//' + window.location.hostname + ':5000')) + '/api/admin/lecturers',lecturer)}} style={{background:'#fff',padding:'16px',borderRadius:'8px',display:'flex',flexDirection:'column',gap:'8px'}}><h3>Register Lecturer</h3><input placeholder="Lecturer name" value={lecturer.lecturer_name} onChange={e=>setLecturer({...lecturer,lecturer_name:e.target.value})} required/><select value={lecturer.faculty_name} onChange={e=>setLecturer({...lecturer,faculty_name:e.target.value})} required><option value="">Faculty</option>{registry.faculties.map(f=><option key={f.faculty_id}>{f.faculty_name}</option>)}</select><input placeholder="Email" value={lecturer.email} onChange={e=>setLecturer({...lecturer,email:e.target.value})}/><button>Save Lecturer</button></form>
-        <form onSubmit={e=>{e.preventDefault();post((import.meta.env.VITE_API_URL || (window.location.protocol + '//' + window.location.hostname + ':5000')) + '/api/admin/modules',module)}} style={{background:'#fff',padding:'16px',borderRadius:'8px',display:'grid',gridTemplateColumns:'1fr 1fr',gap:'8px'}}><h3 style={{gridColumn:'1/-1',margin:0}}>Register Module / Examination</h3><select value={module.faculty_name} onChange={e=>setModule({...module,faculty_name:e.target.value})} required><option value="">Faculty</option>{registry.faculties.map(f=><option key={f.faculty_id}>{f.faculty_name}</option>)}</select><input placeholder="Course / programme" value={module.course_name} onChange={e=>setModule({...module,course_name:e.target.value})}/><input placeholder="Module code" value={module.module_code} onChange={e=>setModule({...module,module_code:e.target.value})} required/><input placeholder="Module name" value={module.module_name} onChange={e=>setModule({...module,module_name:e.target.value})} required/><select value={module.lecturer_name} onChange={e=>setModule({...module,lecturer_name:e.target.value})}><option value="">Lecturer</option>{registry.lecturers.map(l=><option key={l.lecturer_id}>{l.lecturer_name}</option>)}</select><select value={module.invigilator_name} onChange={e=>setModule({...module,invigilator_name:e.target.value})}><option value="">Invigilator</option>{registry.invigilators.map(i=><option key={i.username}>{i.full_name}</option>)}</select><input type="date" value={module.exam_date} onChange={e=>setModule({...module,exam_date:e.target.value})} required/><input placeholder="Exam time" value={module.exam_time} onChange={e=>setModule({...module,exam_time:e.target.value})} required/><input placeholder="Exam venue" value={module.venue} onChange={e=>setModule({...module,venue:e.target.value})} required/><button style={{gridColumn:'1/-1'}}>Save Module</button></form>
+        <form onSubmit={e=>{e.preventDefault();post('/api/admin/faculties',faculty)}} style={{background:'#fff',padding:'16px',borderRadius:'8px',display:'flex',flexDirection:'column',gap:'8px'}}><h3>Register Faculty</h3><input placeholder="Faculty name" value={faculty.faculty_name} onChange={e=>setFaculty({...faculty,faculty_name:e.target.value})} required/><input placeholder="Dean name" value={faculty.dean_name} onChange={e=>setFaculty({...faculty,dean_name:e.target.value})}/><button>Save Faculty</button></form>
+        <form onSubmit={e=>{e.preventDefault();post('/api/admin/lecturers',lecturer)}} style={{background:'#fff',padding:'16px',borderRadius:'8px',display:'flex',flexDirection:'column',gap:'8px'}}><h3>Register Lecturer</h3><input placeholder="Lecturer name" value={lecturer.lecturer_name} onChange={e=>setLecturer({...lecturer,lecturer_name:e.target.value})} required/><select value={lecturer.faculty_name} onChange={e=>setLecturer({...lecturer,faculty_name:e.target.value})} required><option value="">Faculty</option>{registry.faculties.map(f=><option key={f.faculty_id}>{f.faculty_name}</option>)}</select><input placeholder="Email" value={lecturer.email} onChange={e=>setLecturer({...lecturer,email:e.target.value})}/><button>Save Lecturer</button></form>
+        <form onSubmit={e=>{e.preventDefault();post('/api/admin/modules',module)}} style={{background:'#fff',padding:'16px',borderRadius:'8px',display:'grid',gridTemplateColumns:'1fr 1fr',gap:'8px'}}><h3 style={{gridColumn:'1/-1',margin:0}}>Register Module / Examination</h3><select value={module.faculty_name} onChange={e=>setModule({...module,faculty_name:e.target.value})} required><option value="">Faculty</option>{registry.faculties.map(f=><option key={f.faculty_id}>{f.faculty_name}</option>)}</select><input placeholder="Course / programme" value={module.course_name} onChange={e=>setModule({...module,course_name:e.target.value})}/><input placeholder="Module code" value={module.module_code} onChange={e=>setModule({...module,module_code:e.target.value})} required/><input placeholder="Module name" value={module.module_name} onChange={e=>setModule({...module,module_name:e.target.value})} required/><select value={module.lecturer_name} onChange={e=>setModule({...module,lecturer_name:e.target.value})}><option value="">Lecturer</option>{registry.lecturers.map(l=><option key={l.lecturer_id}>{l.lecturer_name}</option>)}</select><select value={module.invigilator_name} onChange={e=>setModule({...module,invigilator_name:e.target.value})}><option value="">Invigilator</option>{registry.invigilators.map(i=><option key={i.username}>{i.full_name}</option>)}</select><input type="date" value={module.exam_date} onChange={e=>setModule({...module,exam_date:e.target.value})} required/><input placeholder="Exam time" value={module.exam_time} onChange={e=>setModule({...module,exam_time:e.target.value})} required/><input placeholder="Exam venue" value={module.venue} onChange={e=>setModule({...module,venue:e.target.value})} required/><button style={{gridColumn:'1/-1'}}>Save Module</button></form>
       </div>}
 
       {tab === 'reports' && <div style={{background:'#fff',padding:'18px',borderRadius:'8px'}}><h3>Received Examination & Attendance Reports</h3><table style={{width:'100%',borderCollapse:'collapse',fontSize:'13px'}}><thead><tr>{['Invigilator','Module','Venue','Present','Absent','Actions'].map(h=><th key={h} style={{padding:'8px',border:'1px solid #ddd'}}>{h}</th>)}</tr></thead><tbody>{registry.reports.map(r=><tr key={r.report_id}><td style={{padding:'8px',border:'1px solid #ddd'}}>{r.invigilator_name}</td><td style={{padding:'8px',border:'1px solid #ddd'}}>{r.module_code} - {r.module_name}</td><td style={{padding:'8px',border:'1px solid #ddd'}}>{r.venue}</td><td style={{padding:'8px',border:'1px solid #ddd'}}>{r.present_count}</td><td style={{padding:'8px',border:'1px solid #ddd'}}>{r.absent_count}</td><td style={{padding:'8px',border:'1px solid #ddd'}}><button onClick={()=>printReport(r)}>View / Print Report</button></td></tr>)}</tbody></table></div>}
+
+      {tab === 'audit' && <div style={{background:'#fff',padding:'18px',borderRadius:'8px'}}><h3>Live Scan Audit Log</h3>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '16px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <label style={{ fontWeight: 'bold' }}>Total Students:</label>
+            <div style={{ padding: '10px', borderRadius: '5px', background: '#f0f9ff', border: '1px solid #bee3f8' }}>{totalStudents}</div>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <label style={{ fontWeight: 'bold' }}>Cleared Students:</label>
+            <div style={{ padding: '10px', borderRadius: '5px', background: '#f0f9ff', border: '1px solid #bee3f8' }}>{clearedStudents}</div>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <label style={{ fontWeight: 'bold' }}>Blocked Students:</label>
+            <div style={{ padding: '10px', borderRadius: '5px', background: '#f0f9ff', border: '1px solid #bee3f8' }}>{blockedStudents}</div>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <label style={{ fontWeight: 'bold' }}>Verified Today:</label>
+            <div style={{ padding: '10px', borderRadius: '5px', background: '#f0f9ff', border: '1px solid #bee3f8' }}>{verifiedToday}</div>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', gap: '16px', marginBottom: '16px' }}>
+          <input type="text" placeholder="Search students..." value={studentSearch} onChange={e => setStudentSearch(e.target.value)} style={{ flex: 1, padding: '10px', borderRadius: '5px', border: '1px solid #ddd' }} />
+          <input type="text" placeholder="Search modules..." value={moduleSearch} onChange={e => setModuleSearch(e.target.value)} style={{ flex: 1, padding: '10px', borderRadius: '5px', border: '1px solid #ddd' }} />
+          <select value={facultyFilter} onChange={e => setFacultyFilter(e.target.value)} style={{ padding: '10px', borderRadius: '5px', border: '1px solid #ddd' }}>
+            <option value="">All Faculties</option>
+            {registry.faculties.map(faculty => <option key={faculty.faculty_id} value={faculty.faculty_name}>{faculty.faculty_name}</option>)}
+          </select>
+        </div>
+
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', marginTop: '16px' }}>
+          <thead>
+            <tr style={{ background: '#f8f5e6' }}>
+              {['Timestamp', 'Registration Number', 'Venue', 'Result', 'QR Token'].map(header => <th key={header} style={{ padding: '8px', border: '1px solid #ddd' }}>{header}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {liveAudit.filter(log => (!facultyFilter || log.faculty_name === facultyFilter) && (!studentSearch || log.reg_no.includes(studentSearch)) && (!moduleSearch || log.module_code.includes(moduleSearch))).map(log => (
+              <tr key={log.id}>
+                <td style={{ padding: '8px', border: '1px solid #ddd' }}>{new Date(log.scan_time).toLocaleString()}</td>
+                <td style={{ padding: '8px', border: '1px solid #ddd' }}>{log.reg_no}</td>
+                <td style={{ padding: '8px', border: '1px solid #ddd' }}>{log.venue}</td>
+                <td style={{ padding: '8px', border: '1px solid #ddd' }}>{log.result}</td>
+                <td style={{ padding: '8px', border: '1px solid #ddd' }}>{log.qr_token}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>}
     </div>
   );
 }
