@@ -24,7 +24,7 @@ export default function StudentPortal({ regNo, token }) {
 
   return (
     <div>
-      <style>{`@media print { @page { size: A4 portrait; margin: 12mm; } body * { visibility: hidden !important; } .official-permit, .official-permit * { visibility: visible !important; } .official-permit { position: absolute !important; left: 0 !important; top: 0 !important; width: 100% !important; max-width: none !important; margin: 0 !important; box-shadow: none !important; } .no-print { display: none !important; } }`}</style>
+      <style>{`@media print { @page { size: A4 portrait; margin: 12mm; } body * { visibility: hidden !important; } .official-permit, .official-permit * { visibility: visible !important; } .official-permit { box-sizing: border-box !important; position: absolute !important; left: 0 !important; top: 0 !important; width: 100% !important; max-width: 100% !important; padding: 16px !important; margin: 0 !important; box-shadow: none !important; } .no-print { display: none !important; } }`}</style>
       <div className="no-print" style={{ background: 'rgba(255,255,255,0.96)', padding: '22px', borderRadius: '8px', marginBottom: '22px', borderLeft: '6px solid ' + (eligible ? '#16a34a' : '#dc2626'), boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
           <h3 style={{ margin: 0, color: '#091342' }}>Student Academic & Financial Clearance Details</h3>
@@ -59,7 +59,7 @@ export default function StudentPortal({ regNo, token }) {
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '18px', marginBottom: '18px' }}>
               {s.photo_url ? <img src={assetUrl(s.photo_url)} alt="Student" style={{ width: '110px', height: '120px', objectFit: 'cover', border: '2px solid #091342', borderRadius: '4px' }} /> : <div style={{ width: '110px', height: '120px', border: '2px solid #091342', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px' }}>PASSPORT PHOTO</div>}
-              <div style={{ flex: 1, fontSize: '14px', lineHeight: '1.7' }}>
+              <div style={{ flex: 1, minWidth: 0, fontSize: '13.5px', lineHeight: '1.65' }}>
                 <p style={{ margin: 0 }}><strong>Name:</strong> {s.full_name}</p>
                 <p style={{ margin: 0 }}><strong>Reg No:</strong> {s.reg_no}</p>
                 <p style={{ margin: 0 }}><strong>Programme:</strong> {s.programme} ({s.course_duration || '3 Years'})</p><p style={{ margin: 0 }}><strong>Academic Level:</strong> {s.year_of_study || 'Year 1'} • {s.trimester || 'Trimester I'}</p>
@@ -78,6 +78,7 @@ export default function StudentPortal({ regNo, token }) {
     </div>
   );
 }
+
 
 
 
