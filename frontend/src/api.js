@@ -1,4 +1,4 @@
-const API_BASE = (window.seetaConfig?.apiBase || import.meta.env.VITE_API_URL || 'http://127.0.0.1:5000').replace(/\/$/, '');
+﻿const API_BASE = (window.seetaConfig?.apiBase || import.meta.env.VITE_API_URL || 'https://onrender.com').replace(/\/$/, '');
 
 export function apiUrl(path) {
   return `${API_BASE}${path.startsWith('/') ? path : `/${path}`}`;
@@ -22,3 +22,4 @@ export async function apiRequest(path, { token, ...options } = {}) {
   if (!response.ok) throw new Error(payload.error || `Local service returned ${response.status}.`);
   return payload;
 }
+
