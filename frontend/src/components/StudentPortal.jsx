@@ -27,12 +27,12 @@ export default function StudentPortal({ regNo, token }) {
       <style>{`@media print { @page { size: A4 portrait; margin: 12mm; } body * { visibility: hidden !important; } .official-permit, .official-permit * { visibility: visible !important; } .official-permit { position: absolute !important; left: 0 !important; top: 0 !important; width: 100% !important; max-width: none !important; margin: 0 !important; box-shadow: none !important; } .no-print { display: none !important; } }`}</style>
       <div className="no-print" style={{ background: 'rgba(255,255,255,0.96)', padding: '22px', borderRadius: '8px', marginBottom: '22px', borderLeft: '6px solid ' + (eligible ? '#16a34a' : '#dc2626'), boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-          <h3 style={{ margin: 0, color: '#091342' }}>Student Financial & Clearance Details</h3>
+          <h3 style={{ margin: 0, color: '#091342' }}>Student Academic & Financial Clearance Details</h3>
           <span style={{ padding: '5px 12px', borderRadius: '20px', fontSize: '12px', fontWeight: 'bold', background: eligible ? '#dcfce7' : '#fee2e2', color: eligible ? '#14532d' : '#991b1b' }}>
             {s.permit_status === 2 ? 'SPECIAL OVERRIDE PERMIT' : eligible ? 'ELIGIBLE - CLEARED' : 'NOT ELIGIBLE / SUSPENDED'}
           </span>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '14px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '10px', background: '#f8fafc', padding: '14px', borderRadius: '6px', border: '1px solid #cbd5e1', marginBottom: '14px', fontSize: '13.5px', lineHeight: '1.6' }}><div><strong>Full Name:</strong> {s.full_name}</div><div><strong>Registration No:</strong> {s.reg_no}</div><div><strong>Faculty:</strong> {s.faculty_name}</div><div><strong>Programme:</strong> {s.programme}</div><div><strong>Course Duration:</strong> {s.course_duration || '3 Years'}</div><div><strong>Year of Study:</strong> {s.year_of_study || 'Year 1'}</div><div><strong>Trimester:</strong> {s.trimester || 'Trimester I'}</div><div><strong>Year Joined Campus:</strong> {s.year_joined || '2025'}</div></div><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '14px' }}>
           <div style={{ background: '#f8fafc', padding: '14px', borderRadius: '6px', border: '1px solid #e2e8f0' }}><small style={{ color: '#64748b', fontWeight: 'bold' }}>TOTAL TUITION</small><h3 style={{ margin: '6px 0 0', color: '#091342' }}>UGX {billed.toLocaleString()}</h3></div>
           <div style={{ background: '#f8fafc', padding: '14px', borderRadius: '6px', border: '1px solid #e2e8f0' }}><small style={{ color: '#64748b', fontWeight: 'bold' }}>AMOUNT PAID</small><h3 style={{ margin: '6px 0 0', color: '#15803d' }}>UGX {paid.toLocaleString()}</h3></div>
           <div style={{ background: '#f8fafc', padding: '14px', borderRadius: '6px', border: '1px solid #e2e8f0' }}><small style={{ color: '#64748b', fontWeight: 'bold' }}>OUTSTANDING BALANCE</small><h3 style={{ margin: '6px 0 0', color: balance > 0 ? '#dc2626' : '#091342' }}>UGX {balance.toLocaleString()}</h3></div>
@@ -62,7 +62,7 @@ export default function StudentPortal({ regNo, token }) {
               <div style={{ flex: 1, fontSize: '14px', lineHeight: '1.7' }}>
                 <p style={{ margin: 0 }}><strong>Name:</strong> {s.full_name}</p>
                 <p style={{ margin: 0 }}><strong>Reg No:</strong> {s.reg_no}</p>
-                <p style={{ margin: 0 }}><strong>Programme:</strong> {s.programme} ({s.course_duration || '3 Years'})</p><p style={{ margin: 0 }}><strong>Academic Level:</strong> {s.year_of_study || 'Year 1'} • {s.trimester || 'Trimester I'}</p><p style={{ margin: 0 }}><strong>Year Joined Campus:</strong> {s.year_joined || '2025'}</p>
+                <p style={{ margin: 0 }}><strong>Programme:</strong> {s.programme} ({s.course_duration || '3 Years'})</p><p style={{ margin: 0 }}><strong>Academic Level:</strong> {s.year_of_study || 'Year 1'} • {s.trimester || 'Trimester I'}</p>
                 <p style={{ margin: 0 }}><strong>Assigned Papers:</strong> {papers.length}</p>
                 <p style={{ margin: 0 }}><strong>Status:</strong> <span style={{ color: '#15803d', fontWeight: 'bold' }}>{s.permit_status === 2 ? 'SPECIAL OVERRIDE PERMIT' : 'ELIGIBLE - CLEARED'}</span></p>
               </div>
@@ -78,4 +78,5 @@ export default function StudentPortal({ regNo, token }) {
     </div>
   );
 }
+
 
