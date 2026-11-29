@@ -15,14 +15,14 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads'))); app.use(ex
 const pool = mysql.createPool({
   host: process.env.DB_HOST || '0.0.0.0',
   user: process.env.DB_USER || 'root',
-  password: process.env.DB_PASSWORD || '',
-  database: 'seeta_permits',
+  password: process.env.DB_PASS || process.env.DB_PASSWORD || '', port: Number(process.env.DB_PORT) || 3306, ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
+  database: process.env.DB_NAME || 'defaultdb',
   waitForConnections: true,
   connectionLimit: 10
 });
 const SECRET = process.env.QR_SECRET_KEY || 'seeta_uni_super_secret_2026';
 
-(async () => {
+(async () => { try {
   const tables = [
     "CREATE TABLE IF NOT EXISTS su_staff (username VARCHAR(50) PRIMARY KEY, full_name VARCHAR(120) DEFAULT '', password VARCHAR(100) NOT NULL, role VARCHAR(20) NOT NULL, security_pin VARCHAR(20) DEFAULT '9999')",
     "CREATE TABLE IF NOT EXISTS su_faculties (faculty_id INT AUTO_INCREMENT PRIMARY KEY, faculty_name VARCHAR(150) UNIQUE NOT NULL, dean_name VARCHAR(120) DEFAULT '')",
@@ -38,7 +38,7 @@ const SECRET = process.env.QR_SECRET_KEY || 'seeta_uni_super_secret_2026';
     await pool.query("INSERT IGNORE INTO su_staff (username,full_name,password,role,security_pin) VALUES ('ADMIN','System Administrator','admin@SU','ADMIN','9999'),('INVIGILATOR','Dr. Sarah Namukasa','invigilator@SU','INVIGILATOR','8888')");
     await pool.query("INSERT IGNORE INTO su_faculties (faculty_name,dean_name) VALUES ('Faculty of Engineering and Technology','Dr. Ssekandi Robert'),('Faculty of Business and Management','CPA Nakato Grace')");
   } catch (err) { console.error('Database initialization:', err.message); }
-})();
+} catch (err) { console.error('DB Init Notice:', err.message); } })();
 
 app.get('/api/health', async (req,res) => { try { await pool.query('SELECT 1'); res.json({status:'OK'}); } catch(e){res.status(500).json({error:e.message});} });
 
@@ -133,6 +133,7 @@ app.post('/api/invigilator/reset-session', async (req,res) => { await pool.query
 
 app.get('*', (req, res) => { if (!req.path.startsWith('/api')) res.sendFile(path.join(__dirname, '../frontend/dist/index.html')); }); const PORT=Number(process.env.PORT||5000);
 app.listen(PORT,'0.0.0.0',()=>console.log('Seeta University API running on http://0.0.0.0:'+PORT));
+
 
 
 
