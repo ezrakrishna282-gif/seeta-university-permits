@@ -1,170 +1,136 @@
 ﻿require('dotenv').config();
 const express = require('express');
 const jwt = require('jsonwebtoken');
+const mysql = require('mysql2/promise');
 const cors = require('cors');
 const multer = require('multer');
 const path = require('path');
-const fs = require('fs');
-const crypto = require('crypto');
-const { all, dataDir, get, initDB, run, transaction } = require('./db');
 
 const app = express();
-const port = Number(process.env.PORT || 5000);
-const secret = process.env.QR_SECRET_KEY || 'seeta_uni_local_change_this_secret';
-const uploadsPath = path.join(dataDir, 'uploads');
-fs.mkdirSync(uploadsPath, { recursive: true });
+app.use(express.json({ limit: '15mb' }));
+app.use(cors());
+const upload = multer({ dest: path.join(__dirname, 'uploads') });
+app.use('/uploads', express.static(path.join(__dirname, 'uploads'))); app.use(express.static(path.join(__dirname, '../frontend/dist')));
 
-app.use(express.json({ limit: '2mb' }));
-app.use(cors({ origin: true }));
-app.use('/uploads', express.static(uploadsPath, { fallthrough: false }));
+const pool = mysql.createPool({
+  host: process.env.DB_HOST || '0.0.0.0',
+  user: process.env.DB_USER || 'root',
+  password: process.env.DB_PASSWORD || '',
+  database: 'seeta_permits',
+  waitForConnections: true,
+  connectionLimit: 10
+});
+const SECRET = process.env.QR_SECRET_KEY || 'seeta_uni_super_secret_2026';
 
-const upload = multer({
-  storage: multer.diskStorage({
-    destination: (_req, _file, callback) => callback(null, uploadsPath),
-    filename: (_req, file, callback) => callback(null, `student-${Date.now()}-${Math.random().toString(36).slice(2, 8)}${path.extname(file.originalname).toLowerCase()}`)
-  }),
-  limits: { fileSize: 5 * 1024 * 1024 },
-  fileFilter: (_req, file, callback) => callback(null, /^image\/(jpeg|png|webp)$/.test(file.mimetype))
+(async () => {
+  const tables = [
+    "CREATE TABLE IF NOT EXISTS su_staff (username VARCHAR(50) PRIMARY KEY, full_name VARCHAR(120) DEFAULT '', password VARCHAR(100) NOT NULL, role VARCHAR(20) NOT NULL, security_pin VARCHAR(20) DEFAULT '9999')",
+    "CREATE TABLE IF NOT EXISTS su_faculties (faculty_id INT AUTO_INCREMENT PRIMARY KEY, faculty_name VARCHAR(150) UNIQUE NOT NULL, dean_name VARCHAR(120) DEFAULT '')",
+    "CREATE TABLE IF NOT EXISTS su_lecturers (lecturer_id INT AUTO_INCREMENT PRIMARY KEY, lecturer_name VARCHAR(120) NOT NULL, faculty_name VARCHAR(150) NOT NULL, email VARCHAR(120) DEFAULT '')",
+    "CREATE TABLE IF NOT EXISTS su_modules (module_id INT AUTO_INCREMENT PRIMARY KEY, faculty_name VARCHAR(150), course_name VARCHAR(150), module_code VARCHAR(30), module_name VARCHAR(150), lecturer_name VARCHAR(120), invigilator_name VARCHAR(120), exam_date DATE, exam_time VARCHAR(40), venue VARCHAR(100))",
+    "CREATE TABLE IF NOT EXISTS su_students (reg_no VARCHAR(30) PRIMARY KEY, full_name VARCHAR(100) NOT NULL, email VARCHAR(120) DEFAULT '', faculty_name VARCHAR(150) DEFAULT 'Faculty of Engineering and Technology', programme VARCHAR(120) DEFAULT 'BSc. Software Engineering', fees_cleared TINYINT DEFAULT 1, course_registered TINYINT DEFAULT 1, has_hold TINYINT DEFAULT 0, permit_status TINYINT DEFAULT 1, attended_exam TINYINT DEFAULT 0, total_fees DECIMAL(12,2) DEFAULT 1850000, amount_paid DECIMAL(12,2) DEFAULT 1850000, photo_url TEXT, custom_password VARCHAR(100) DEFAULT NULL)",
+    "CREATE TABLE IF NOT EXISTS su_student_papers (id INT AUTO_INCREMENT PRIMARY KEY, reg_no VARCHAR(30) NOT NULL, faculty_name VARCHAR(150), course_name VARCHAR(150), module_code VARCHAR(30), module_name VARCHAR(150), lecturer_name VARCHAR(120), invigilator_name VARCHAR(120), exam_date DATE, exam_time VARCHAR(40), venue VARCHAR(100))",
+    "CREATE TABLE IF NOT EXISTS su_exam_reports (report_id INT AUTO_INCREMENT PRIMARY KEY, invigilator_name VARCHAR(120), faculty_name VARCHAR(150), module_code VARCHAR(30), module_name VARCHAR(150), venue VARCHAR(100), exam_date DATE, present_count INT DEFAULT 0, absent_count INT DEFAULT 0, malpractice_notes TEXT, general_remarks TEXT, submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)",
+    "CREATE TABLE IF NOT EXISTS su_audit_logs (log_id INT AUTO_INCREMENT PRIMARY KEY, reg_no VARCHAR(30), qr_token VARCHAR(100), result VARCHAR(30), venue VARCHAR(100), scan_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+  ];
+  try {
+    for (const sql of tables) await pool.query(sql);
+    await pool.query("INSERT IGNORE INTO su_staff (username,full_name,password,role,security_pin) VALUES ('ADMIN','System Administrator','admin@SU','ADMIN','9999'),('INVIGILATOR','Dr. Sarah Namukasa','invigilator@SU','INVIGILATOR','8888')");
+    await pool.query("INSERT IGNORE INTO su_faculties (faculty_name,dean_name) VALUES ('Faculty of Engineering and Technology','Dr. Ssekandi Robert'),('Faculty of Business and Management','CPA Nakato Grace')");
+  } catch (err) { console.error('Database initialization:', err.message); }
+})();
+
+app.get('/api/health', async (req,res) => { try { await pool.query('SELECT 1'); res.json({status:'OK'}); } catch(e){res.status(500).json({error:e.message});} });
+
+app.post('/api/portal/login', async (req,res) => {
+  const {panel,username,password}=req.body;
+  const u=(username||'').trim(), p=(password||'').trim();
+  if(panel==='ADMIN'||panel==='INVIGILATOR') {
+    const [rows]=await pool.query('SELECT * FROM su_staff WHERE username=? AND password=? AND role=?',[u,p,panel]);
+    if(!rows.length)return res.status(401).json({error:'Invalid credentials.'});
+    const s=rows[0]; return res.json({token:jwt.sign({role:panel},SECRET,{expiresIn:'8h'}),role:panel,name:s.full_name||u});
+  }
+  const [rows]=await pool.query('SELECT * FROM su_students WHERE LOWER(full_name)=LOWER(?)',[u]);
+  if(!rows.length)return res.status(404).json({error:'Student name not found.'});
+  const s=rows[0];
+  const valid=s.custom_password?p===s.custom_password:p.toUpperCase()===s.reg_no.toUpperCase();
+  if(!valid)return res.status(401).json({error:'Invalid password.'});
+  res.json({token:jwt.sign({role:'STUDENT',regNo:s.reg_no},SECRET,{expiresIn:'4h'}),role:'STUDENT',regNo:s.reg_no,name:s.full_name});
 });
 
-const clean = (value) => String(value ?? '').trim();
-const dateOnly = (value) => value instanceof Date ? value.toISOString().slice(0, 10) : String(value ?? '').slice(0, 10);
-const hashPassword = (password) => { const salt = crypto.randomBytes(16).toString('hex'); const hash = crypto.scryptSync(password, salt, 64).toString('hex'); return `scrypt$${salt}$${hash}`; };
-const passwordMatches = (password, stored) => {
-  if (!stored) return false;
-  if (!stored.startsWith('scrypt$')) return password === stored;
-  const [, salt, hash] = stored.split('$');
-  if (!salt || !hash) return false;
-  const candidate = crypto.scryptSync(password, salt, 64);
-  const expected = Buffer.from(hash, 'hex');
-  return expected.length === candidate.length && crypto.timingSafeEqual(candidate, expected);
-};
-const asyncRoute = (handler) => (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
-const verifyAuth = (roles = []) => (req, res, next) => {
-  const authorization = req.headers.authorization || '';
-  const token = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
-  if (!token) return res.status(401).json({ error: 'Please sign in again.' });
-  try { const user = jwt.verify(token, secret); if (roles.length && !roles.includes(user.role)) return res.status(403).json({ error: 'Access denied.' }); req.user = user; next(); }
-  catch { res.status(401).json({ error: 'Session expired. Please sign in again.' }); }
-};
-
-app.get('/api/health', asyncRoute(async (_req, res) => { await initDB(); res.json({ status: 'OK', database: 'Local SQLite', offline: true }); }));
-
-app.post('/api/portal/login', asyncRoute(async (req, res) => {
-  const { panel, username, password } = req.body || {};
-  const userName = clean(username), pass = clean(password);
-  if (panel === 'ADMIN' || panel === 'INVIGILATOR') {
-    const staff = await get('SELECT * FROM su_staff WHERE upper(username)=upper(?) AND role=?', [userName, panel]);
-    if (!staff || !passwordMatches(pass, staff.password)) return res.status(401).json({ error: 'Invalid credentials.' });
-    if (!staff.password.startsWith('scrypt$')) await run('UPDATE su_staff SET password=? WHERE username=?', [hashPassword(pass), staff.username]);
-    const token = jwt.sign({ role: panel, username: staff.username, name: staff.full_name }, secret, { expiresIn: '8h' });
-    return res.json({ token, role: panel, name: staff.full_name, username: staff.username });
+app.post('/api/portal/change-password', async (req,res) => {
+  const {panel,username,currentPassword,newPassword}=req.body;
+  const u=(username||'').trim();
+  if(!newPassword||newPassword.length<4)return res.status(400).json({error:'Min 4 characters.'});
+  if(panel==='ADMIN'||panel==='INVIGILATOR') {
+    const [rows]=await pool.query('SELECT * FROM su_staff WHERE username=? AND password=? AND role=?',[u,currentPassword,panel]);
+    if(!rows.length)return res.status(401).json({error:'Current credentials incorrect.'});
+    await pool.query('UPDATE su_staff SET password=? WHERE username=?',[newPassword,u]);
+    return res.json({message:'Password updated.'});
   }
-  if (panel !== 'STUDENT') return res.status(400).json({ error: 'Invalid panel selected.' });
-  const student = await get('SELECT * FROM su_students WHERE lower(full_name)=lower(?)', [userName]);
-  if (!student) return res.status(404).json({ error: 'Student name not found.' });
-  const valid = student.custom_password ? passwordMatches(pass, student.custom_password) : pass.toUpperCase() === student.reg_no.toUpperCase();
-  if (!valid) return res.status(401).json({ error: 'Invalid password.' });
-  if (student.custom_password && !student.custom_password.startsWith('scrypt$')) await run('UPDATE su_students SET custom_password=? WHERE reg_no=?', [hashPassword(pass), student.reg_no]);
-  const token = jwt.sign({ role: 'STUDENT', regNo: student.reg_no, name: student.full_name }, secret, { expiresIn: '8h' });
-  res.json({ token, role: 'STUDENT', regNo: student.reg_no, name: student.full_name });
-}));
+  const [rows]=await pool.query('SELECT * FROM su_students WHERE LOWER(full_name)=LOWER(?)',[u]);
+  if(!rows.length)return res.status(404).json({error:'Student not found.'});
+  const s=rows[0]; const valid=s.custom_password?currentPassword===s.custom_password:currentPassword.toUpperCase()===s.reg_no.toUpperCase();
+  if(!valid)return res.status(401).json({error:'Current password incorrect.'});
+  await pool.query('UPDATE su_students SET custom_password=? WHERE reg_no=?',[newPassword,s.reg_no]); res.json({message:'Password updated.'});
+});
 
-app.post('/api/portal/change-password', asyncRoute(async (req, res) => {
-  const { panel, username, currentPassword, newPassword } = req.body || {};
-  const userName = clean(username);
-  if (clean(newPassword).length < 8) return res.status(400).json({ error: 'New password must be at least 8 characters.' });
-  if (panel === 'ADMIN' || panel === 'INVIGILATOR') {
-    const staff = await get('SELECT * FROM su_staff WHERE upper(username)=upper(?) AND role=?', [userName, panel]);
-    if (!staff || !passwordMatches(clean(currentPassword), staff.password)) return res.status(401).json({ error: 'Current credentials incorrect.' });
-    await run('UPDATE su_staff SET password=? WHERE username=?', [hashPassword(clean(newPassword)), staff.username]);
-    return res.json({ message: 'Password updated.' });
+app.post('/api/portal/forgot-password', async (req,res) => {
+  const {panel,username,verificationValue,newPassword}=req.body; const u=(username||'').trim(),v=(verificationValue||'').trim();
+  if(!newPassword||newPassword.length<4)return res.status(400).json({error:'Min 4 characters.'});
+  if(panel==='ADMIN'||panel==='INVIGILATOR') {
+    const [rows]=await pool.query('SELECT * FROM su_staff WHERE username=? AND security_pin=? AND role=?',[u,v,panel]);
+    if(!rows.length)return res.status(401).json({error:'Invalid Directorate PIN.'});
+    await pool.query('UPDATE su_staff SET password=? WHERE username=?',[newPassword,u]); return res.json({message:'Password reset.'});
   }
-  if (panel !== 'STUDENT') return res.status(400).json({ error: 'Invalid panel selected.' });
-  const student = await get('SELECT * FROM su_students WHERE lower(full_name)=lower(?)', [userName]);
-  if (!student) return res.status(404).json({ error: 'Student not found.' });
-  const valid = student.custom_password ? passwordMatches(clean(currentPassword), student.custom_password) : clean(currentPassword).toUpperCase() === student.reg_no.toUpperCase();
-  if (!valid) return res.status(401).json({ error: 'Current password incorrect.' });
-  await run('UPDATE su_students SET custom_password=? WHERE reg_no=?', [hashPassword(clean(newPassword)), student.reg_no]);
-  res.json({ message: 'Password updated.' });
-}));
+  const [rows]=await pool.query('SELECT * FROM su_students WHERE LOWER(full_name)=LOWER(?) AND (UPPER(reg_no)=UPPER(?) OR LOWER(email)=LOWER(?))',[u,v,v]);
+  if(!rows.length)return res.status(401).json({error:'Name must match Reg No or Email.'});
+  await pool.query('UPDATE su_students SET custom_password=? WHERE reg_no=?',[newPassword,rows[0].reg_no]); res.json({message:'Password reset.'});
+});
 
-app.post('/api/portal/forgot-password', asyncRoute(async (req, res) => {
-  const { panel, username, verificationValue, newPassword } = req.body || {};
-  const userName = clean(username), verify = clean(verificationValue);
-  if (clean(newPassword).length < 8) return res.status(400).json({ error: 'New password must be at least 8 characters.' });
-  if (panel === 'ADMIN' || panel === 'INVIGILATOR') {
-    const staff = await get('SELECT * FROM su_staff WHERE upper(username)=upper(?) AND role=?', [userName, panel]);
-    if (!staff || !staff.security_pin || verify !== staff.security_pin) return res.status(401).json({ error: 'Recovery verification failed.' });
-    await run('UPDATE su_staff SET password=? WHERE username=?', [hashPassword(clean(newPassword)), staff.username]);
-    return res.json({ message: 'Password reset.' });
-  }
-  if (panel !== 'STUDENT') return res.status(400).json({ error: 'Invalid panel selected.' });
-  const student = await get('SELECT * FROM su_students WHERE lower(full_name)=lower(?) AND (upper(reg_no)=upper(?) OR lower(email)=lower(?))', [userName, verify, verify]);
-  if (!student) return res.status(401).json({ error: 'Name must match the registered Registration Number or Email.' });
-  await run('UPDATE su_students SET custom_password=? WHERE reg_no=?', [hashPassword(clean(newPassword)), student.reg_no]);
-  res.json({ message: 'Password reset.' });
-}));
+app.post('/api/admin/upload-photo', upload.single('photo'), (req,res) => { if(!req.file)return res.status(400).json({error:'No photo.'}); res.json({photoUrl:'http://0.0.0.0:5000/uploads/'+req.file.filename}); });
 
-app.get('/api/admin/registry', verifyAuth(['ADMIN']), asyncRoute(async (_req, res) => {
-  const [faculties, lecturers, invigilators, modules, students, papers, reports, logs] = await Promise.all([
-    all('SELECT * FROM su_faculties ORDER BY faculty_name'), all('SELECT * FROM su_lecturers ORDER BY lecturer_name'),
-    all('SELECT username, full_name FROM su_staff WHERE role=? ORDER BY full_name', ['INVIGILATOR']),
-    all('SELECT * FROM su_modules ORDER BY exam_date, exam_time'), all('SELECT * FROM su_students ORDER BY reg_no'),
-    all('SELECT * FROM su_student_papers ORDER BY exam_date, exam_time'), all('SELECT * FROM su_exam_reports ORDER BY submitted_at DESC'),
-    all('SELECT * FROM su_audit_logs ORDER BY scan_time DESC LIMIT 250')
-  ]);
-  res.json({ faculties, lecturers, invigilators, modules, students, papers, reports, logs });
-}));
+app.get('/api/admin/registry', async (req,res) => {
+  const [faculties]=await pool.query('SELECT * FROM su_faculties ORDER BY faculty_name');
+  const [lecturers]=await pool.query('SELECT * FROM su_lecturers ORDER BY lecturer_name');
+  const [invigilators]=await pool.query('SELECT username,full_name FROM su_staff WHERE role="INVIGILATOR"');
+  const [modules]=await pool.query('SELECT * FROM su_modules ORDER BY exam_date');
+  const [students]=await pool.query('SELECT * FROM su_students ORDER BY reg_no');
+  const [papers]=await pool.query('SELECT * FROM su_student_papers ORDER BY exam_date');
+  const [reports]=await pool.query('SELECT * FROM su_exam_reports ORDER BY submitted_at DESC');
+  res.json({faculties,lecturers,invigilators,modules,students,papers,reports});
+});
+app.get('/api/admin/students', async (req,res) => { const [rows]=await pool.query('SELECT * FROM su_students ORDER BY full_name'); res.json(rows); });
 
-app.get('/api/admin/audit', verifyAuth(['ADMIN']), asyncRoute(async (_req, res) => {
-  const logs = await all('SELECT * FROM su_audit_logs ORDER BY scan_time DESC LIMIT 500');
-  const today = new Date().toISOString().slice(0, 10);
-  const entries = await all("SELECT COUNT(*) AS count FROM su_audit_logs WHERE result='APPROVED' AND substr(scan_time,1,10)=?", [today]);
-  res.json({ logs, verifiedToday: entries[0]?.count || 0 });
-}));
+app.post('/api/admin/faculties', async (req,res) => { await pool.query('INSERT IGNORE INTO su_faculties (faculty_name,dean_name) VALUES (?,?)',[req.body.faculty_name,req.body.dean_name||'']); res.json({message:'Faculty registered.'}); });
+app.post('/api/admin/lecturers', async (req,res) => { await pool.query('INSERT INTO su_lecturers (lecturer_name,faculty_name,email) VALUES (?,?,?)',[req.body.lecturer_name,req.body.faculty_name,req.body.email||'']); res.json({message:'Lecturer registered.'}); });
+app.post('/api/admin/staff', async (req,res) => { await pool.query('INSERT INTO su_staff (username,full_name,password,role,security_pin) VALUES (?,?,?,?,?)',[req.body.username.trim().toUpperCase(),req.body.full_name||req.body.username,req.body.password,req.body.role,req.body.security_pin||(req.body.role==='ADMIN'?'9999':'8888')]); res.json({message:'Staff account created.'}); });
+app.post('/api/admin/modules', async (req,res) => { const m=req.body; await pool.query('INSERT INTO su_modules (faculty_name,course_name,module_code,module_name,lecturer_name,invigilator_name,exam_date,exam_time,venue) VALUES (?,?,?,?,?,?,?,?,?)',[m.faculty_name,m.course_name,String(m.module_code||'').toUpperCase(),m.module_name,m.lecturer_name,m.invigilator_name,m.exam_date,m.exam_time,m.venue]); res.json({message:'Module registered.'}); });
 
-app.get('/api/admin/students', verifyAuth(['ADMIN']), asyncRoute(async (_req, res) => res.json(await all('SELECT * FROM su_students ORDER BY full_name'))));
-app.post('/api/admin/faculties', verifyAuth(['ADMIN']), asyncRoute(async (req, res) => { const name=clean(req.body?.faculty_name); if(!name)return res.status(400).json({error:'Faculty name is required.'}); await run('INSERT INTO su_faculties (faculty_name,dean_name) VALUES (?,?) ON CONFLICT(faculty_name) DO UPDATE SET dean_name=excluded.dean_name',[name,clean(req.body.dean_name)]); res.status(201).json({message:'Faculty saved.'}); }));
-app.post('/api/admin/lecturers', verifyAuth(['ADMIN']), asyncRoute(async (req, res) => { const name=clean(req.body?.lecturer_name),faculty=clean(req.body?.faculty_name); if(!name||!faculty)return res.status(400).json({error:'Lecturer name and faculty are required.'}); await run('INSERT INTO su_lecturers (lecturer_name,faculty_name,email) VALUES (?,?,?)',[name,faculty,clean(req.body.email)]); res.status(201).json({message:'Lecturer registered.'}); }));
-app.post('/api/admin/staff', verifyAuth(['ADMIN']), asyncRoute(async (req, res) => { const username=clean(req.body?.username).toUpperCase(),password=clean(req.body?.password),role=clean(req.body?.role).toUpperCase(); if(!username||password.length<8||!['ADMIN','INVIGILATOR'].includes(role))return res.status(400).json({error:'Username, valid role and 8-character password are required.'}); await run('INSERT INTO su_staff (username,full_name,password,role,security_pin) VALUES (?,?,?,?,?)',[username,clean(req.body.full_name)||username,hashPassword(password),role,clean(req.body.security_pin)]); res.status(201).json({message:'Staff login registered.'}); }));
-app.post('/api/admin/modules', verifyAuth(['ADMIN']), asyncRoute(async (req, res) => { const m=req.body||{}; const required=['faculty_name','module_code','module_name','exam_date','exam_time','venue']; if(required.some(k=>!clean(m[k])))return res.status(400).json({error:'Faculty, module, date, time and venue are required.'}); const result=await run('INSERT INTO su_modules (faculty_name,course_name,module_code,module_name,lecturer_name,invigilator_name,exam_date,exam_time,venue) VALUES (?,?,?,?,?,?,?,?,?)',[clean(m.faculty_name),clean(m.course_name),clean(m.module_code).toUpperCase(),clean(m.module_name),clean(m.lecturer_name),clean(m.invigilator_name),dateOnly(m.exam_date),clean(m.exam_time),clean(m.venue)]); res.status(201).json({message:'Module registered.',module_id:result.lastInsertRowid}); }));
-app.put('/api/admin/modules/:id', verifyAuth(['ADMIN']), asyncRoute(async (req, res) => { const m=req.body||{}; await run('UPDATE su_modules SET faculty_name=?,course_name=?,module_code=?,module_name=?,lecturer_name=?,invigilator_name=?,exam_date=?,exam_time=?,venue=? WHERE module_id=?',[clean(m.faculty_name),clean(m.course_name),clean(m.module_code).toUpperCase(),clean(m.module_name),clean(m.lecturer_name),clean(m.invigilator_name),dateOnly(m.exam_date),clean(m.exam_time),clean(m.venue),Number(req.params.id)]); res.json({message:'Module updated.'}); }));
-app.delete('/api/admin/modules/:id', verifyAuth(['ADMIN']), asyncRoute(async (req, res) => { await run('DELETE FROM su_modules WHERE module_id=?',[Number(req.params.id)]); res.json({message:'Module removed.'}); }));
+app.post('/api/admin/students', async (req,res) => {
+  const s=req.body, regNo=String(s.reg_no||'').trim().toUpperCase(), total=Number(s.total_fees||1850000), paid=Number(s.amount_paid||0), cleared=paid>=total?1:0;
+  if(!regNo||!s.full_name)return res.status(400).json({error:'Registration number and full name are required.'});
+  await pool.query('INSERT INTO su_students (reg_no,full_name,email,faculty_name,programme,fees_cleared,course_registered,has_hold,permit_status,total_fees,amount_paid,photo_url) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',[regNo,String(s.full_name).trim().toUpperCase(),s.email||'',s.faculty_name||'',s.programme||'BSc. Software Engineering',cleared,1,s.has_hold?1:0,cleared?1:0,total,paid,s.photo_url||'']);
+  if(Array.isArray(s.selectedModuleIds))for(const id of s.selectedModuleIds){const [mods]=await pool.query('SELECT * FROM su_modules WHERE module_id=?',[id]); if(mods.length){const m=mods[0];await pool.query('INSERT INTO su_student_papers (reg_no,faculty_name,course_name,module_code,module_name,lecturer_name,invigilator_name,exam_date,exam_time,venue) VALUES (?,?,?,?,?,?,?,?,?,?)',[regNo,m.faculty_name,m.course_name,m.module_code,m.module_name,m.lecturer_name,m.invigilator_name,m.exam_date,m.exam_time,m.venue]);}}
+  res.json({message:'Student registered and papers assigned.'});
+});
 
-app.post('/api/admin/upload-photo', verifyAuth(['ADMIN']), upload.single('photo'), (req, res) => { if(!req.file)return res.status(400).json({error:'Choose a JPEG, PNG or WebP photo under 5 MB.'}); res.status(201).json({photoUrl:`/uploads/${req.file.filename}`}); });
+app.put('/api/admin/students/:regNo', async (req,res) => { const regNo=decodeURIComponent(req.params.regNo), s=req.body; await pool.query('UPDATE su_students SET full_name=?,email=?,faculty_name=?,programme=?,total_fees=?,amount_paid=?,photo_url=?,course_registered=?,has_hold=? WHERE reg_no=?',[String(s.full_name||'').toUpperCase(),s.email||'',s.faculty_name||'',s.programme||'',Number(s.total_fees||0),Number(s.amount_paid||0),s.photo_url||'',s.course_registered?1:0,s.has_hold?1:0,regNo]); res.json({message:'Student updated.'}); });
+app.put('/api/admin/students/:regNo/action', async (req,res) => { const regNo=decodeURIComponent(req.params.regNo), {action,amount_paid}=req.body; const [rows]=await pool.query('SELECT * FROM su_students WHERE reg_no=?',[regNo]); if(!rows.length)return res.status(404).json({error:'Student not found.'}); const s=rows[0]; if(action==='SUSPEND')await pool.query('UPDATE su_students SET has_hold=1,permit_status=0 WHERE reg_no=?',[regNo]); if(action==='OVERRIDE')await pool.query('UPDATE su_students SET has_hold=0,permit_status=2 WHERE reg_no=?',[regNo]); if(action==='PAY'){const paid=Number(amount_paid),cleared=paid>=Number(s.total_fees)?1:0;await pool.query('UPDATE su_students SET amount_paid=?,fees_cleared=?,permit_status=? WHERE reg_no=?',[paid,cleared,cleared&&s.has_hold!==1?1:0,regNo]);} res.json({message:'Permit status updated.'}); });
 
-app.post('/api/admin/students', verifyAuth(['ADMIN']), asyncRoute(async (req, res) => {
-  const s=req.body||{}, regNo=clean(s.reg_no).toUpperCase(), fullName=clean(s.full_name).toUpperCase(), total=Number(s.total_fees||1850000), paid=Number(s.amount_paid||0), cleared=paid>=total?1:0;
-  if(!regNo||!fullName||!Number.isFinite(total)||!Number.isFinite(paid))return res.status(400).json({error:'Valid registration number, name and fees are required.'});
-  await transaction(async (tx) => {
-    await tx.run('INSERT INTO su_students (reg_no,full_name,email,faculty_name,programme,fees_cleared,course_registered,has_hold,permit_status,total_fees,amount_paid,photo_url) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',[regNo,fullName,clean(s.email),clean(s.faculty_name),clean(s.programme),cleared,1,s.has_hold?1:0,s.has_hold?0:cleared,total,paid,clean(s.photo_url)]);
-    for(const id of Array.isArray(s.selectedModuleIds)?s.selectedModuleIds:[]) { const module=await tx.get('SELECT * FROM su_modules WHERE module_id=?',[Number(id)]); if(module)await tx.run('INSERT INTO su_student_papers (reg_no,faculty_name,course_name,module_code,module_name,lecturer_name,invigilator_name,exam_date,exam_time,venue) VALUES (?,?,?,?,?,?,?,?,?,?)',[regNo,module.faculty_name,module.course_name,module.module_code,module.module_name,module.lecturer_name,module.invigilator_name,module.exam_date,module.exam_time,module.venue]); }
-  }); res.status(201).json({message:'Student registered and papers assigned.'});
-}));
+app.post('/api/admin/permits/:regNo/papers', async (req,res) => { const p=req.body,regNo=decodeURIComponent(req.params.regNo); await pool.query('INSERT INTO su_student_papers (reg_no,faculty_name,course_name,module_code,module_name,lecturer_name,invigilator_name,exam_date,exam_time,venue) VALUES (?,?,?,?,?,?,?,?,?,?)',[regNo,p.faculty_name,p.course_name,String(p.module_code||'').toUpperCase(),p.module_name,p.lecturer_name,p.invigilator_name,p.exam_date,p.exam_time,p.venue]); res.json({message:'Paper assigned.'}); });
+app.put('/api/admin/permits/papers/:id', async (req,res) => { const p=req.body; await pool.query('UPDATE su_student_papers SET faculty_name=?,course_name=?,module_code=?,module_name=?,lecturer_name=?,invigilator_name=?,exam_date=?,exam_time=?,venue=? WHERE id=?',[p.faculty_name,p.course_name,String(p.module_code||'').toUpperCase(),p.module_name,p.lecturer_name,p.invigilator_name,p.exam_date,p.exam_time,p.venue,req.params.id]); res.json({message:'Permit paper updated.'}); });
+app.delete('/api/admin/permits/papers/:id', async (req,res) => { await pool.query('DELETE FROM su_student_papers WHERE id=?',[req.params.id]); res.json({message:'Paper removed.'}); });
 
-app.put('/api/admin/students/:regNo', verifyAuth(['ADMIN']), asyncRoute(async (req, res) => { const s=req.body||{},regNo=decodeURIComponent(req.params.regNo),total=Number(s.total_fees||0),paid=Number(s.amount_paid||0); await run('UPDATE su_students SET full_name=?,email=?,faculty_name=?,programme=?,total_fees=?,amount_paid=?,fees_cleared=?,course_registered=?,has_hold=?,photo_url=? WHERE reg_no=?',[clean(s.full_name).toUpperCase(),clean(s.email),clean(s.faculty_name),clean(s.programme),total,paid,paid>=total?1:0,s.course_registered?1:0,s.has_hold?1:0,clean(s.photo_url),regNo]); res.json({message:'Student updated.'}); }));
-app.put('/api/admin/students/:regNo/action', verifyAuth(['ADMIN']), asyncRoute(async (req, res) => { const regNo=decodeURIComponent(req.params.regNo),{action,amount_paid}=req.body||{},student=await get('SELECT * FROM su_students WHERE reg_no=?',[regNo]); if(!student)return res.status(404).json({error:'Student not found.'}); if(action==='SUSPEND')await run('UPDATE su_students SET has_hold=1,permit_status=0 WHERE reg_no=?',[regNo]); else if(action==='OVERRIDE')await run('UPDATE su_students SET has_hold=0,permit_status=2 WHERE reg_no=?',[regNo]); else if(action==='PAY'){const paid=Number(amount_paid);if(!Number.isFinite(paid)||paid<0)return res.status(400).json({error:'Amount paid must be valid.'});const cleared=paid>=Number(student.total_fees)?1:0;await run('UPDATE su_students SET amount_paid=?,fees_cleared=?,permit_status=? WHERE reg_no=?',[paid,cleared,cleared&&!student.has_hold?1:0,regNo]);}else return res.status(400).json({error:'Unsupported student action.'});res.json({message:'Permit status updated.'}); }));
+app.get('/api/student/:regNo', async (req,res) => { const regNo=decodeURIComponent(req.params.regNo); const [rows]=await pool.query('SELECT * FROM su_students WHERE UPPER(reg_no)=UPPER(?)',[regNo]); if(!rows.length)return res.status(404).json({error:'Student not found.'}); const [papers]=await pool.query('SELECT * FROM su_student_papers WHERE UPPER(reg_no)=UPPER(?) ORDER BY exam_date,exam_time',[regNo]); res.json({student:rows[0],papers}); });
 
-app.post('/api/admin/permits/:regNo/papers', verifyAuth(['ADMIN']), asyncRoute(async (req, res) => { const p=req.body||{},regNo=decodeURIComponent(req.params.regNo),student=await get('SELECT reg_no,faculty_name,programme FROM su_students WHERE reg_no=?',[regNo]); if(!student)return res.status(404).json({error:'Student not found.'}); await run('INSERT INTO su_student_papers (reg_no,faculty_name,course_name,module_code,module_name,lecturer_name,invigilator_name,exam_date,exam_time,venue) VALUES (?,?,?,?,?,?,?,?,?,?)',[regNo,clean(p.faculty_name)||student.faculty_name,clean(p.course_name)||student.programme,clean(p.module_code).toUpperCase(),clean(p.module_name),clean(p.lecturer_name),clean(p.invigilator_name),dateOnly(p.exam_date),clean(p.exam_time),clean(p.venue)]); res.status(201).json({message:'Paper assigned.'}); }));
-app.put('/api/admin/permits/papers/:id', verifyAuth(['ADMIN']), asyncRoute(async (req, res) => { const p=req.body||{}; await run('UPDATE su_student_papers SET faculty_name=?,course_name=?,module_code=?,module_name=?,lecturer_name=?,invigilator_name=?,exam_date=?,exam_time=?,venue=? WHERE id=?',[clean(p.faculty_name),clean(p.course_name),clean(p.module_code).toUpperCase(),clean(p.module_name),clean(p.lecturer_name),clean(p.invigilator_name),dateOnly(p.exam_date),clean(p.exam_time),clean(p.venue),Number(req.params.id)]); res.json({message:'Permit paper updated.'}); }));
-app.delete('/api/admin/permits/papers/:id', verifyAuth(['ADMIN']), asyncRoute(async (req, res) => { await run('DELETE FROM su_student_papers WHERE id=?',[Number(req.params.id)]); res.json({message:'Paper removed.'}); }));
+app.post('/api/invigilator/verify', async (req,res) => { const qr=String(req.body.qrToken||'').trim().toUpper(), venue=String(req.body.venue||'MAIN HALL').trim().toUpper(); const [rows]=await pool.query('SELECT * FROM su_students WHERE UPPER(reg_no)=?',[qr]); if(!rows.length){await pool.query('INSERT INTO su_audit_logs (reg_no,qr_token,result,venue) VALUES ("UNKNOWN",?,"DENIED",?)',[qr,venue]);return res.status(404).json({valid:false,message:'Invalid QR token.'});} const s=rows[0],[papers]=await pool.query('SELECT * FROM su_student_papers WHERE reg_no=? ORDER BY exam_date',[s.reg_no]); if(s.permit_status===0){await pool.query('INSERT INTO su_audit_logs (reg_no,qr_token,result,venue) VALUES (?,?,"DENIED",?)',[s.reg_no,qr,venue]);return res.status(403).json({valid:false,message:'Permit suspended or fees uncleared.',student:s,papers});} if(s.attended_exam===1){await pool.query('INSERT INTO su_audit_logs (reg_no,qr_token,result,venue) VALUES (?,?,"ALREADY USED",?)',[s.reg_no,qr,venue]);return res.status(409).json({valid:false,duplicate:true,message:'Permit already used.',student:s,papers});} await pool.query('UPDATE su_students SET attended_exam=1 WHERE reg_no=?',[s.reg_no]); await pool.query('INSERT INTO su_audit_logs (reg_no,qr_token,result,venue) VALUES (?,?,"APPROVED",?)',[s.reg_no,qr,venue]); res.json({valid:true,message:'VERIFIED: Student may sit the examination.',student:s,papers}); });
 
-app.get('/api/student/:regNo', verifyAuth(['STUDENT','ADMIN']), asyncRoute(async (req, res) => { const regNo=decodeURIComponent(req.params.regNo); if(req.user.role==='STUDENT'&&req.user.regNo!==regNo)return res.status(403).json({error:'Access denied.'}); const student=await get('SELECT * FROM su_students WHERE upper(reg_no)=upper(?)',[regNo]); if(!student)return res.status(404).json({error:'Student not found.'}); const papers=await all('SELECT * FROM su_student_papers WHERE upper(reg_no)=upper(?) ORDER BY exam_date,exam_time',[regNo]); res.json({student,papers,courses:papers}); }));
+app.post('/api/invigilator/reports', async (req,res) => { const r=req.body; await pool.query('INSERT INTO su_exam_reports (invigilator_name,faculty_name,module_code,module_name,venue,exam_date,present_count,absent_count,malpractice_notes,general_remarks) VALUES (?,?,?,?,?,?,?,?,?,?)',[r.invigilator_name,r.faculty_name,r.module_code,r.module_name,r.venue,r.exam_date,Number(r.present_count||0),Number(r.absent_count||0),r.malpractice_notes||'None',r.general_remarks||'Smooth']); res.json({message:'Exam report sent to the Academic Registrar.'}); });
+app.get('/api/admin/reports', async (req,res) => { const [rows]=await pool.query('SELECT * FROM su_exam_reports ORDER BY submitted_at DESC'); res.json(rows); });
+app.get('/api/reports/summary', async (req,res) => { const [[total]]=await pool.query('SELECT COUNT(*) AS total FROM su_students'); const [[eligible]]=await pool.query('SELECT COUNT(*) AS eligible FROM su_students WHERE permit_status IN (1,2)'); const [[overrides]]=await pool.query('SELECT COUNT(*) AS overrides FROM su_students WHERE permit_status=2'); const [[suspended]]=await pool.query('SELECT COUNT(*) AS suspended FROM su_students WHERE permit_status=0'); const [logs]=await pool.query('SELECT * FROM su_audit_logs ORDER BY scan_time DESC LIMIT 100'); res.json({totalStudents:total.total,eligible:eligible.eligible,overrides:overrides.overrides,suspended:suspended.suspended,logs}); });
+app.post('/api/invigilator/reset-session', async (req,res) => { await pool.query('UPDATE su_students SET attended_exam=0'); await pool.query('DELETE FROM su_audit_logs'); res.json({message:'New exam session started.'}); });
 
-app.post('/api/invigilator/verify', verifyAuth(['INVIGILATOR','ADMIN']), asyncRoute(async (req, res) => { const qr=clean(req.body?.qrToken).toUpperCase(),venue=clean(req.body?.venue||'MAIN HALL').toUpperCase(); if(!qr)return res.status(400).json({valid:false,message:'Enter a student registration number.'}); const student=await get('SELECT * FROM su_students WHERE upper(reg_no)=?',[qr]); if(!student){await run('INSERT INTO su_audit_logs (reg_no,qr_token,result,venue,synced) VALUES (?,?,?,?,1)',['UNKNOWN',qr,'DENIED',venue]);return res.status(404).json({valid:false,message:'Invalid QR token or registration number.'});} const papers=await all('SELECT * FROM su_student_papers WHERE reg_no=? ORDER BY exam_date,exam_time',[student.reg_no]); if(student.permit_status===0||!student.fees_cleared||!student.course_registered||student.has_hold){await run('INSERT INTO su_audit_logs (reg_no,qr_token,result,venue,synced) VALUES (?,?,?,?,1)',[student.reg_no,qr,'DENIED',venue]);return res.status(403).json({valid:false,message:'Permit suspended or student not cleared.',student,papers});} if(student.attended_exam){await run('INSERT INTO su_audit_logs (reg_no,qr_token,result,venue,synced) VALUES (?,?,?,?,1)',[student.reg_no,qr,'ALREADY USED',venue]);return res.status(409).json({valid:false,duplicate:true,message:'Permit already used.',student,papers});}await transaction(async tx=>{await tx.run('UPDATE su_students SET attended_exam=1 WHERE reg_no=?',[student.reg_no]);await tx.run('INSERT INTO su_audit_logs (reg_no,qr_token,result,venue,synced) VALUES (?,?,?,?,1)',[student.reg_no,qr,'APPROVED',venue]);});res.json({valid:true,message:'VERIFIED: Student may sit the examination.',student,papers}); }));
-
-app.post('/api/invigilator/reports', verifyAuth(['INVIGILATOR','ADMIN']), asyncRoute(async (req,res)=>{const r=req.body||{};if(!clean(r.venue)||!clean(r.exam_date))return res.status(400).json({error:'Exam date and venue are required.'});const result=await run('INSERT INTO su_exam_reports (invigilator_name,faculty_name,module_code,module_name,venue,exam_date,present_count,absent_count,malpractice_notes,general_remarks,synced) VALUES (?,?,?,?,?,?,?,?,?,?,1)',[clean(r.invigilator_name||req.user.name),clean(r.faculty_name),clean(r.module_code),clean(r.module_name),clean(r.venue),dateOnly(r.exam_date),Math.max(0,Number(r.present_count)||0),Math.max(0,Number(r.absent_count)||0),clean(r.malpractice_notes),clean(r.general_remarks)]);res.status(201).json({message:'Exam report saved on this device.',report_id:result.lastInsertRowid});}));
-app.get('/api/admin/reports', verifyAuth(['ADMIN']), asyncRoute(async (_req,res)=>res.json(await all('SELECT * FROM su_exam_reports ORDER BY submitted_at DESC'))));
-app.get('/api/reports/summary', verifyAuth(['INVIGILATOR','ADMIN']), asyncRoute(async (_req,res)=>{const [[total],[eligible],[overrides],[suspended],logs]=await Promise.all([all('SELECT COUNT(*) AS total FROM su_students'),all('SELECT COUNT(*) AS eligible FROM su_students WHERE permit_status IN (1,2)'),all('SELECT COUNT(*) AS overrides FROM su_students WHERE permit_status=2'),all('SELECT COUNT(*) AS suspended FROM su_students WHERE permit_status=0'),all('SELECT * FROM su_audit_logs ORDER BY scan_time DESC LIMIT 100')]);res.json({totalStudents:total.total,eligible:eligible.eligible,overrides:overrides.overrides,suspended:suspended.suspended,logs});}));
-app.post('/api/invigilator/reset-session', verifyAuth(['INVIGILATOR','ADMIN']), asyncRoute(async (_req,res)=>{await run('UPDATE su_students SET attended_exam=0');res.json({message:'New exam session started.'});}));
-
-const frontendDist = path.join(__dirname, '../frontend/dist');
-if (fs.existsSync(frontendDist)) app.use(express.static(frontendDist));
-app.use((err,_req,res,_next)=>{console.error('API error:',err.message);if(err.code==='LIMIT_FILE_SIZE')return res.status(413).json({error:'Photo must be 5 MB or smaller.'});res.status(500).json({error:'The local service encountered an error.'});});
-
-let server;
-async function startServer(){await initDB();server=app.listen(port,process.env.NODE_ENV==='production'?'127.0.0.1':'127.0.0.1',()=>console.log(`Seeta Permit local API listening on http://127.0.0.1:${server.address().port}`));await new Promise((resolve,reject)=>{server.once('listening',resolve);server.once('error',reject)});return server}
-if(require.main===module)startServer().catch(error=>{console.error('Unable to start local database service:',error.message);process.exitCode=1});
-module.exports={app,startServer};
+const PORT=Number(process.env.PORT||5000);
+app.listen(PORT,'0.0.0.0',()=>console.log('Seeta University API running on http://0.0.0.0:'+PORT));
 
