@@ -23,7 +23,7 @@ export default function AdminDashboard({ token }) {
       const route = url.startsWith('http') ? new URL(url).pathname : url;
       const d = await apiRequest(route, { token, method: 'POST', body: JSON.stringify(body) });
       setMsg(d.message || 'Completed');
-      load();
+      await load();
     } catch (error) { setMsg(error.message); }
   };
 
@@ -45,7 +45,7 @@ export default function AdminDashboard({ token }) {
     if (!next.module_name) return;
     try {
       const d = await apiRequest('/api/admin/permits/papers/' + p.id, { token, method: 'PUT', body: JSON.stringify(next) });
-      setMsg(d.message); load();
+      setMsg(d.message); await load();
     } catch (error) { setMsg(error.message); }
   };
 
@@ -57,7 +57,7 @@ export default function AdminDashboard({ token }) {
     if (!p.module_name) return;
     try {
       const d = await apiRequest('/api/admin/permits/' + encodeURIComponent(regNo) + '/papers', { token, method: 'POST', body: JSON.stringify(p) });
-      setMsg(d.message); load();
+      setMsg(d.message); await load();
     } catch (error) { setMsg(error.message); }
   };
 
@@ -72,14 +72,14 @@ export default function AdminDashboard({ token }) {
     if (!next.full_name) return;
     try {
       const result = await apiRequest('/api/admin/students/' + encodeURIComponent(s.reg_no), { token, method: 'PUT', body: JSON.stringify(next) });
-      setMsg(result.message); load();
+      setMsg(result.message); await load();
     } catch (error) { setMsg(error.message); }
   };
 
   const action = async (regNo, act) => {
     try {
       const result = await apiRequest('/api/admin/students/' + encodeURIComponent(regNo) + '/action', { token, method: 'PUT', body: JSON.stringify({ action: act }) });
-      setMsg(result.message); load();
+      setMsg(result.message); await load();
     } catch (error) { setMsg(error.message); }
   };
 
@@ -116,7 +116,7 @@ export default function AdminDashboard({ token }) {
         return { reg_no: row.reg_no || row.registration_number || row.regno, full_name: row.full_name || row.name, email: row.email, faculty_name: row.faculty_name || row.faculty, programme: row.programme, total_fees: row.total_fees || row.totalfees || 1850000, amount_paid: row.amount_paid || row.amountpaid || 0, photo_url: row.photo_url || '' };
       });
       const result = await apiRequest('/api/admin/students/import', { token, method:'POST', body:JSON.stringify({ students }) });
-      setMsg(result.message); load();
+      setMsg(result.message); await load();
     } catch (error) { setMsg(error.message); }
   };
 
@@ -140,7 +140,7 @@ export default function AdminDashboard({ token }) {
     <div>
       {msg && <div style={{ padding: '10px', marginBottom: '12px', background: '#dcfce7', color: '#14532d', borderRadius: '5px', fontWeight: 'bold' }}>{msg}</div>}
       <div className="no-print" style={{ display: 'flex', gap: '8px', marginBottom: '16px', flexWrap: 'wrap' }}>
-        {tabs.map(([id,label]) => <button key={id} onClick={() => setTab(id)} style={{ padding: '9px 14px', border: 0, borderRadius: '5px', cursor: 'pointer', background: tab === id ? '#091342' : '#e2e8f0', color: tab === id ? '#fff' : '#091342', fontWeight: 'bold' }}>{label}</button>)}
+        {tabs.map(([id,label]) => <button key={id} onClick={() => { setTab(id); load(); }} style={{ padding: '9px 14px', border: 0, borderRadius: '5px', cursor: 'pointer', background: tab === id ? '#091342' : '#e2e8f0', color: tab === id ? '#fff' : '#091342', fontWeight: 'bold' }}>{label}</button>)}
       </div>
 
       {tab === 'students' && <div style={{ display: 'grid', gap: '16px' }}>
@@ -150,7 +150,7 @@ export default function AdminDashboard({ token }) {
           <input placeholder="Full Name" value={student.full_name} onChange={e => setStudent({...student, full_name:e.target.value})} required />
           <input placeholder="Email" value={student.email} onChange={e => setStudent({...student, email:e.target.value})} />
           <select value={student.faculty_name} onChange={e => setStudent({...student, faculty_name:e.target.value})} required><option value="">Select Faculty</option>{registry.faculties.map(f => <option key={f.faculty_id}>{f.faculty_name}</option>)}</select>
-          <input placeholder="Programme / Course" value={student.programme} onChange={e => setStudent({...student, programme:e.target.value})} />
+          <input list='su-courses' placeholder='Programme / Course' value={student.programme} onChange={e => setStudent({...student, programme:e.target.value})} /><datalist id='su-courses'>{[...new Set([...registry.modules.map(m=>m.course_name),...registry.students.map(s=>s.programme)].filter(Boolean))].map(c=><option key={c} value={c} />)}</datalist>
           <input type="number" placeholder="Total fees" value={student.total_fees} onChange={e => setStudent({...student,total_fees:e.target.value})} />
           <input type="number" placeholder="Amount paid" value={student.amount_paid} onChange={e => setStudent({...student,amount_paid:e.target.value})} />
           <select value={student.trimester||'Trimester I'} onChange={e=>setStudent({...student,trimester:e.target.value})}><option>Trimester I</option><option>Trimester II</option><option>Trimester III</option></select><select value={student.year_of_study||'Year 1'} onChange={e=>setStudent({...student,year_of_study:e.target.value})}><option>Year 1</option><option>Year 2</option><option>Year 3</option><option>Year 4</option><option>Year 5</option></select><select value={student.course_duration||'3 Years'} onChange={e=>setStudent({...student,course_duration:e.target.value})}><option>2 Years</option><option>3 Years</option><option>4 Years</option><option>5 Years</option></select><input placeholder='Year Joined (e.g. 2025)' value={student.year_joined||''} onChange={e=>setStudent({...student,year_joined:e.target.value})} /><select multiple value={student.selectedModuleIds} onChange={e => setStudent({...student, selectedModuleIds:[...e.target.selectedOptions].map(o=>o.value)})} style={{ minHeight: '75px' }}>{registry.modules.map(m => <option key={m.module_id} value={m.module_id}>{m.module_code} - {m.module_name}</option>)}</select>
@@ -235,4 +235,5 @@ export default function AdminDashboard({ token }) {
     </div>
   );
 }
+
 
