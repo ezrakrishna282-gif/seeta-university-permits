@@ -4,7 +4,7 @@ import AdminDashboard from './components/AdminDashboard';
 import InvigilatorPortal from './components/InvigilatorPortal';
 import { apiRequest } from './api';
 
-export default function App() {
+export default function App() { const [showSplash, setShowSplash] = React.useState(true); React.useEffect(() => { const t = setTimeout(() => setShowSplash(false), 2000); return () => clearTimeout(t); }, []);
   const [auth, setAuth] = useState(null);
   const [panel, setPanel] = useState('STUDENT');
   const [mode, setMode] = useState('LOGIN');
@@ -43,7 +43,7 @@ export default function App() {
     <img src="./seeta.logo.png" alt="" style={{ position: 'fixed', top: '54%', left: '50%', transform: 'translate(-50%, -50%)', width: '430px', height: '430px', objectFit: 'contain', opacity: 0.05, pointerEvents: 'none', zIndex: 0 }} />
   );
 
-  if (auth) {
+  if (showSplash) return (<div style={{position:'fixed',inset:0,background:'linear-gradient(135deg,#060d2e,#142878)',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',color:'#fff',fontFamily:'Segoe UI,sans-serif',zIndex:9999}}><img src='./seeta.logo.png' alt='Seeta University' style={{width:125,height:125,objectFit:'contain',background:'#fff',borderRadius:'50%',padding:10,boxShadow:'0 12px 35px rgba(0,0,0,0.45)',marginBottom:20}}/><div style={{fontSize:26,fontWeight:900,letterSpacing:1}}>SEETA UNIVERSITY</div><div style={{fontSize:13,color:'#fde047',fontWeight:700,marginTop:4}}>EXAMINATION PERMIT VERIFICATION SYSTEM</div><div style={{width:180,height:4,background:'rgba(255,255,255,0.2)',borderRadius:99,overflow:'hidden',marginTop:22}}><div style={{width:'100%',height:'100%',background:'#d4af37'}}/></div></div>); if (auth) {
     return (
       <div style={{ minHeight: '100vh', background: '#f0f4f8', position: 'relative' }}>
         <Watermark />
@@ -124,3 +124,4 @@ export default function App() {
     </div>
   );
 }
+
