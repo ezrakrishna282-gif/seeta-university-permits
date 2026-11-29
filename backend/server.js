@@ -47,11 +47,11 @@ app.post('/api/portal/login', async (req,res) => {
   const {panel,username,password}=req.body;
   const u=(username||'').trim(), p=(password||'').trim();
   if(panel==='ADMIN'||panel==='INVIGILATOR') {
-    const [rows]=await pool.query('SELECT * FROM su_staff WHERE username=? AND password=? AND role=?',[u,p,panel]);
+    const [rows]=await pool.query('SELECT * FROM su_staff WHERE (UPPER(username)=UPPER(?) OR LOWER(full_name)=LOWER(?)) AND password=? AND role=?',[u,u,p,panel]);
     if(!rows.length)return res.status(401).json({error:'Invalid credentials.'});
     const s=rows[0]; return res.json({token:jwt.sign({role:panel},SECRET,{expiresIn:'8h'}),role:panel,name:s.full_name||u});
   }
-  const [rows]=await pool.query('SELECT * FROM su_students WHERE LOWER(full_name)=LOWER(?)',[u]);
+  const [rows]=await pool.query('SELECT * FROM su_students WHERE LOWER(full_name)=LOWER(?) OR UPPER(reg_no)=UPPER(?)',[u,u]);
   if(!rows.length)return res.status(404).json({error:'Student name not found.'});
   const s=rows[0];
   const valid=s.custom_password?p===s.custom_password:p.toUpperCase()===s.reg_no.toUpperCase();
@@ -69,7 +69,7 @@ app.post('/api/portal/change-password', async (req,res) => {
     await pool.query('UPDATE su_staff SET password=? WHERE username=?',[newPassword,u]);
     return res.json({message:'Password updated.'});
   }
-  const [rows]=await pool.query('SELECT * FROM su_students WHERE LOWER(full_name)=LOWER(?)',[u]);
+  const [rows]=await pool.query('SELECT * FROM su_students WHERE LOWER(full_name)=LOWER(?) OR UPPER(reg_no)=UPPER(?)',[u,u]);
   if(!rows.length)return res.status(404).json({error:'Student not found.'});
   const s=rows[0]; const valid=s.custom_password?currentPassword===s.custom_password:currentPassword.toUpperCase()===s.reg_no.toUpperCase();
   if(!valid)return res.status(401).json({error:'Current password incorrect.'});
@@ -134,6 +134,7 @@ app.post('/api/invigilator/reset-session', async (req,res) => { await pool.query
 
 app.get('*', (req, res) => { if (!req.path.startsWith('/api')) res.sendFile(path.join(__dirname, '../frontend/dist/index.html')); }); const PORT=Number(process.env.PORT||5000);
 app.listen(PORT,'0.0.0.0',()=>console.log('Seeta University API running on http://0.0.0.0:'+PORT));
+
 
 
 
