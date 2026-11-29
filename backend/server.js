@@ -37,7 +37,7 @@ const SECRET = process.env.QR_SECRET_KEY || 'seeta_uni_super_secret_2026';
   try {
     for (const sql of tables) await pool.query(sql); for (const col of ["trimester VARCHAR(40) DEFAULT 'Trimester I'","year_of_study VARCHAR(30) DEFAULT 'Year 1'","course_duration VARCHAR(30) DEFAULT '3 Years'","year_joined VARCHAR(15) DEFAULT '2025'"]) { try { await pool.query("ALTER TABLE su_students ADD COLUMN " + col); } catch (e) {} } try { await pool.query("ALTER TABLE su_student_papers ADD COLUMN paper_type VARCHAR(20) DEFAULT 'NORMAL'"); } catch (e) {}
     await pool.query("INSERT IGNORE INTO su_staff (username,full_name,password,role,security_pin) VALUES ('ADMIN','System Administrator','admin@SU','ADMIN','9999'),('INVIGILATOR','Dr. Sarah Namukasa','invigilator@SU','INVIGILATOR','8888')");
-    await pool.query("INSERT IGNORE INTO su_faculties (faculty_name,dean_name) VALUES ('Faculty of Engineering and Technology','Dr. Ssekandi Robert'),('Faculty of Business and Management','CPA Nakato Grace')");
+    await pool.query("INSERT IGNORE INTO su_faculties (faculty_name,dean_name) VALUES ('Faculty of Engineering and Technology','Dr. Ssekandi Robert'),('Faculty of Business and Management','CPA Nakato Grace'),('Faculty of Computing and Information Science','Dr. Namukasa Harriet'),('Faculty of Education and Humanities','Prof. Mukasa Peter'),('Faculty of Health Sciences','Dr. Nsubuga David'),('Faculty of Law and Governance','Counsel Birungi Sarah')");
   } catch (err) { console.error('Database initialization:', err.message); }
 } catch (err) { console.error('DB Init Notice:', err.message); } })();
 
@@ -103,7 +103,7 @@ app.get('/api/admin/registry', async (req,res) => {
 });
 app.get('/api/admin/students', async (req,res) => { const [rows]=await pool.query('SELECT * FROM su_students ORDER BY full_name'); res.json(rows); });
 
-app.get('/api/admin/faculties', async (req,res) => { const [rows]=await pool.query('SELECT * FROM su_faculties ORDER BY faculty_name'); res.json(rows); }); app.post('/api/admin/faculties', async (req,res) => { await pool.query('INSERT IGNORE INTO su_faculties (faculty_name,dean_name) VALUES (?,?)',[req.body.faculty_name,req.body.dean_name||'']); res.json({message:'Faculty registered.'}); });
+app.get('/api/admin/faculties', async (req,res) => { const [rows]=await pool.query('SELECT * FROM su_faculties ORDER BY faculty_name'); res.json(rows); }); app.post('/api/admin/faculties', async (req,res) => { await pool.query('INSERT INTO su_faculties (faculty_name,dean_name) VALUES (?,?) ON DUPLICATE KEY UPDATE dean_name=VALUES(dean_name)',[req.body.faculty_name,req.body.dean_name||'']); res.json({message:'Faculty saved.'}); }); app.put('/api/admin/faculties/:id', async (req,res) => { await pool.query('UPDATE su_faculties SET faculty_name=?,dean_name=? WHERE faculty_id=?',[req.body.faculty_name,req.body.dean_name||'',req.params.id]); res.json({message:'Faculty updated.'}); }); app.put('/api/admin/lecturers/:id', async (req,res) => { await pool.query('UPDATE su_lecturers SET lecturer_name=?,faculty_name=?,email=? WHERE lecturer_id=?',[req.body.lecturer_name,req.body.faculty_name,req.body.email||'',req.params.id]); res.json({message:'Lecturer updated.'}); }); app.put('/api/admin/modules/:id', async (req,res) => { const m=req.body; await pool.query('UPDATE su_modules SET faculty_name=?,course_name=?,module_code=?,module_name=?,lecturer_name=?,invigilator_name=?,exam_date=?,exam_time=?,venue=? WHERE module_id=?',[m.faculty_name,m.course_name,String(m.module_code||'').toUpperCase(),m.module_name,m.lecturer_name,m.invigilator_name,m.exam_date,m.exam_time,m.venue,req.params.id]); res.json({message:'Module updated.'}); });
 app.post('/api/admin/lecturers', async (req,res) => { await pool.query('INSERT INTO su_lecturers (lecturer_name,faculty_name,email) VALUES (?,?,?)',[req.body.lecturer_name,req.body.faculty_name,req.body.email||'']); res.json({message:'Lecturer registered.'}); });
 app.post('/api/admin/staff', async (req,res) => { await pool.query('INSERT INTO su_staff (username,full_name,password,role,security_pin) VALUES (?,?,?,?,?)',[req.body.username.trim().toUpperCase(),req.body.full_name||req.body.username,req.body.password,req.body.role,req.body.security_pin||(req.body.role==='ADMIN'?'9999':'8888')]); res.json({message:'Staff account created.'}); });
 app.post('/api/admin/modules', async (req,res) => { const m=req.body; await pool.query('INSERT INTO su_modules (faculty_name,course_name,module_code,module_name,lecturer_name,invigilator_name,exam_date,exam_time,venue) VALUES (?,?,?,?,?,?,?,?,?)',[m.faculty_name,m.course_name,String(m.module_code||'').toUpperCase(),m.module_name,m.lecturer_name,m.invigilator_name,m.exam_date,m.exam_time,m.venue]); res.json({message:'Module registered.'}); });
@@ -134,6 +134,7 @@ app.post('/api/invigilator/reset-session', async (req,res) => { await pool.query
 
 app.get('*', (req, res) => { if (!req.path.startsWith('/api')) res.sendFile(path.join(__dirname, '../frontend/dist/index.html')); }); const PORT=Number(process.env.PORT||5000);
 app.listen(PORT,'0.0.0.0',()=>console.log('Seeta University API running on http://0.0.0.0:'+PORT));
+
 
 
 
