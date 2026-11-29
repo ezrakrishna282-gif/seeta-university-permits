@@ -92,7 +92,7 @@ app.post('/api/portal/forgot-password', async (req,res) => {
 app.post('/api/admin/upload-photo', upload.single('photo'), (req,res) => { if(!req.file)return res.status(400).json({error:'No photo.'}); res.json({photoUrl:'http://0.0.0.0:5000/uploads/'+req.file.filename}); });
 
 app.get('/api/admin/registry', async (req,res) => {
-  const [faculties]=await pool.query('SELECT * FROM su_faculties ORDER BY faculty_name');
+  const [facRows]=await pool.query('SELECT * FROM su_faculties ORDER BY faculty_name'); const [extraFac]=await pool.query('SELECT DISTINCT faculty_name FROM su_modules WHERE faculty_name<>"" UNION SELECT DISTINCT faculty_name FROM su_students WHERE faculty_name<>"" UNION SELECT DISTINCT faculty_name FROM su_lecturers WHERE faculty_name<>""'); const seenF=new Set(facRows.map(f=>f.faculty_name)); const faculties=[...facRows,...extraFac.filter(r=>!seenF.has(r.faculty_name)).map((r,idx)=>({faculty_id:9000+idx,faculty_name:r.faculty_name,dean_name:''}))];
   const [lecturers]=await pool.query('SELECT * FROM su_lecturers ORDER BY lecturer_name');
   const [invigilators]=await pool.query('SELECT username,full_name FROM su_staff WHERE role="INVIGILATOR"');
   const [modules]=await pool.query('SELECT * FROM su_modules ORDER BY exam_date');
@@ -103,7 +103,7 @@ app.get('/api/admin/registry', async (req,res) => {
 });
 app.get('/api/admin/students', async (req,res) => { const [rows]=await pool.query('SELECT * FROM su_students ORDER BY full_name'); res.json(rows); });
 
-app.post('/api/admin/faculties', async (req,res) => { await pool.query('INSERT IGNORE INTO su_faculties (faculty_name,dean_name) VALUES (?,?)',[req.body.faculty_name,req.body.dean_name||'']); res.json({message:'Faculty registered.'}); });
+app.get('/api/admin/faculties', async (req,res) => { const [rows]=await pool.query('SELECT * FROM su_faculties ORDER BY faculty_name'); res.json(rows); }); app.post('/api/admin/faculties', async (req,res) => { await pool.query('INSERT IGNORE INTO su_faculties (faculty_name,dean_name) VALUES (?,?)',[req.body.faculty_name,req.body.dean_name||'']); res.json({message:'Faculty registered.'}); });
 app.post('/api/admin/lecturers', async (req,res) => { await pool.query('INSERT INTO su_lecturers (lecturer_name,faculty_name,email) VALUES (?,?,?)',[req.body.lecturer_name,req.body.faculty_name,req.body.email||'']); res.json({message:'Lecturer registered.'}); });
 app.post('/api/admin/staff', async (req,res) => { await pool.query('INSERT INTO su_staff (username,full_name,password,role,security_pin) VALUES (?,?,?,?,?)',[req.body.username.trim().toUpperCase(),req.body.full_name||req.body.username,req.body.password,req.body.role,req.body.security_pin||(req.body.role==='ADMIN'?'9999':'8888')]); res.json({message:'Staff account created.'}); });
 app.post('/api/admin/modules', async (req,res) => { const m=req.body; await pool.query('INSERT INTO su_modules (faculty_name,course_name,module_code,module_name,lecturer_name,invigilator_name,exam_date,exam_time,venue) VALUES (?,?,?,?,?,?,?,?,?)',[m.faculty_name,m.course_name,String(m.module_code||'').toUpperCase(),m.module_name,m.lecturer_name,m.invigilator_name,m.exam_date,m.exam_time,m.venue]); res.json({message:'Module registered.'}); });
@@ -134,6 +134,7 @@ app.post('/api/invigilator/reset-session', async (req,res) => { await pool.query
 
 app.get('*', (req, res) => { if (!req.path.startsWith('/api')) res.sendFile(path.join(__dirname, '../frontend/dist/index.html')); }); const PORT=Number(process.env.PORT||5000);
 app.listen(PORT,'0.0.0.0',()=>console.log('Seeta University API running on http://0.0.0.0:'+PORT));
+
 
 
 
