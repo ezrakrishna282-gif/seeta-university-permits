@@ -9,7 +9,7 @@ export default function App() { const [showSplash, setShowSplash] = React.useSta
   const [panel, setPanel] = useState('STUDENT');
   const [mode, setMode] = useState('LOGIN');
   const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
+  const [password, setPassword] = useState(''); const [showPwd, setShowPwd] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [verifyVal, setVerifyVal] = useState('');
   const [msg, setMsg] = useState({ err: false, text: '' });
@@ -107,8 +107,8 @@ export default function App() { const [showSplash, setShowSplash] = React.useSta
             </div>
             <form onSubmit={submitForm} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <input value={username} onChange={e => setUsername(e.target.value)} placeholder={labels[panel].u} required style={{ padding: '10px', borderRadius: '5px', border: '1px solid #cbd5e1' }} />
-              {mode === 'FORGOT' ? <input value={verifyVal} onChange={e => setVerifyVal(e.target.value)} placeholder={labels[panel].v} required style={{ padding: '10px', borderRadius: '5px', border: '1px solid #cbd5e1' }} /> : <input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder={mode === 'CHANGE' ? 'Current Password' : labels[panel].p} required style={{ padding: '10px', borderRadius: '5px', border: '1px solid #cbd5e1' }} />}
-              {mode !== 'LOGIN' && <input type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="New Password (at least 8 characters)" minLength={8} required style={{ padding: '10px', borderRadius: '5px', border: '1px solid #cbd5e1' }} />}
+              {mode === 'FORGOT' ? <input value={verifyVal} onChange={e => setVerifyVal(e.target.value)} placeholder={labels[panel].v} required style={{ padding: '10px', borderRadius: '5px', border: '1px solid #cbd5e1' }} /> : <div style={{ position: 'relative', display: 'flex' }}><input type={showPwd ? 'text' : 'password'} value={password} onChange={e => setPassword(e.target.value)} placeholder={mode === 'CHANGE' ? 'Current Password' : labels[panel].p} required style={{ width: '100%', padding: '10px 58px 10px 10px', borderRadius: '5px', border: '1px solid #cbd5e1' }} /><button type='button' onClick={() => setShowPwd(!showPwd)} style={{ position: 'absolute', right: '8px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: '#091342', fontWeight: 'bold', fontSize: '12px', cursor: 'pointer' }}>{showPwd ? 'Hide' : 'Show'}</button></div>}
+              {mode !== 'LOGIN' && <input type={showPwd ? 'text' : 'password'} value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="New Password (at least 8 characters)" minLength={8} required style={{ padding: '10px', borderRadius: '5px', border: '1px solid #cbd5e1' }} />}
               <button type="submit" style={{ padding: '12px', background: '#091342', color: '#fff', border: 'none', borderRadius: '5px', fontWeight: 'bold', cursor: 'pointer' }}>{mode === 'LOGIN' ? 'Sign In' : 'Save New Password'}</button>
             </form>
             {msg.text && <div style={{ marginTop: '12px', padding: '10px', borderRadius: '5px', fontSize: '13px', fontWeight: 'bold', background: msg.err ? '#fee2e2' : '#dcfce7', color: msg.err ? '#991b1b' : '#14532d' }}>{msg.text}</div>}
@@ -124,5 +124,6 @@ export default function App() { const [showSplash, setShowSplash] = React.useSta
     </div>
   );
 }
+
 
 
