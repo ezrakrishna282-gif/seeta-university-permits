@@ -1,5 +1,1 @@
-{
-  "appId": "ug.ac.seeta.permits",
-  "appName": "Seeta University Permits",
-  "webDir": "dist"
-}
+﻿{"appId":"ug.ac.seeta.permits","appName":"Seeta University Permits","webDir":"dist","server":{"url":"https://onrender.com","cleartext":true}}

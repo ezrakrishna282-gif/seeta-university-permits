@@ -12,7 +12,6 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: android-actions/setup-android@v3
       - run: cd frontend && npm install && npm run build && npx cap sync android
       - run: cd frontend/android && chmod +x gradlew && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
