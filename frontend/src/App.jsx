@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import StudentPortal from './components/StudentPortal';
 import AdminDashboard from './components/AdminDashboard';
 import InvigilatorPortal from './components/InvigilatorPortal';
@@ -47,7 +47,7 @@ export default function App() { const [showSplash, setShowSplash] = React.useSta
     return (
       <div style={{ minHeight: '100vh', background: '#f0f4f8', position: 'relative' }}>
         <Watermark />
-        <nav className="no-print" style={{ position: 'relative', zIndex: 2, background: '#091342', color: '#fff', padding: '12px 30px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '4px solid #b59a3a' }}>
+        <nav className="no-print" style={{ position: 'relative', zIndex: 2, background: '#091342', color: '#fff', padding: '12px 30px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', borderBottom: '4px solid #b59a3a' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <img src="/seeta.logo.png" alt="" style={{ width: '48px', height: '48px', background: '#fff', padding: '3px', borderRadius: '6px', objectFit: 'contain' }} />
             <div><h2 style={{ margin: 0, fontSize: '18px' }}>SEETA UNIVERSITY — {auth.role} PANEL</h2><small style={{ color: '#e2d18b' }}>Welcome, {auth.name}</small></div>
