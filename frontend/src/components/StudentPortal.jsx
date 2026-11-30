@@ -32,7 +32,7 @@ export default function StudentPortal({ regNo, token }) {
             {s.permit_status === 2 ? 'SPECIAL OVERRIDE PERMIT' : eligible ? 'ELIGIBLE - CLEARED' : 'NOT ELIGIBLE / SUSPENDED'}
           </span>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '10px', background: '#f8fafc', padding: '14px', borderRadius: '6px', border: '1px solid #cbd5e1', marginBottom: '14px', fontSize: '13.5px', lineHeight: '1.6' }}><div><strong>Full Name:</strong> {s.full_name}</div><div><strong>Registration No:</strong> {s.reg_no}</div><div><strong>Faculty:</strong> {s.faculty_name}</div><div><strong>Programme:</strong> {s.programme}</div><div><strong>Course Duration:</strong> {s.course_duration || '3 Years'}</div><div><strong>Year of Study:</strong> {s.year_of_study || 'Year 1'}</div><div><strong>Trimester:</strong> {s.trimester || 'Trimester I'}</div><div><strong>Year Joined Campus:</strong> {s.year_joined || '2025'}</div></div><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '14px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '10px', background: '#f8fafc', padding: '14px', borderRadius: '6px', border: '1px solid #cbd5e1', marginBottom: '14px', fontSize: '13.5px', lineHeight: '1.6' }}><div><strong>Full Name:</strong> {s.full_name}</div><div><strong>Registration No:</strong> {s.reg_no}</div><div><strong>Faculty:</strong> {s.faculty_name}</div><div><strong>Programme:</strong> {s.programme}</div><div><strong>Course Duration:</strong> {s.course_duration || '3 Years'}</div><div><strong>Year of Study:</strong> {s.year_of_study || 'Year 1'}</div><div><strong>Trimester:</strong> {s.trimester || 'Trimester I'}</div><div><strong>Year Joined Campus:</strong> {s.year_joined || '2025'}</div><div><strong>Academic Year:</strong> {s.academic_year || '2025/2026'}</div><div><strong>Study Mode / Campus:</strong> {s.study_mode || 'Day'} • {s.campus || 'Main Campus - Mukono'}</div></div><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '14px' }}>
           <div style={{ background: '#f8fafc', padding: '14px', borderRadius: '6px', border: '1px solid #e2e8f0' }}><small style={{ color: '#64748b', fontWeight: 'bold' }}>TOTAL TUITION</small><h3 style={{ margin: '6px 0 0', color: '#091342' }}>UGX {billed.toLocaleString()}</h3></div>
           <div style={{ background: '#f8fafc', padding: '14px', borderRadius: '6px', border: '1px solid #e2e8f0' }}><small style={{ color: '#64748b', fontWeight: 'bold' }}>AMOUNT PAID</small><h3 style={{ margin: '6px 0 0', color: '#15803d' }}>UGX {paid.toLocaleString()}</h3></div>
           <div style={{ background: '#f8fafc', padding: '14px', borderRadius: '6px', border: '1px solid #e2e8f0' }}><small style={{ color: '#64748b', fontWeight: 'bold' }}>OUTSTANDING BALANCE</small><h3 style={{ margin: '6px 0 0', color: balance > 0 ? '#dc2626' : '#091342' }}>UGX {balance.toLocaleString()}</h3></div>
@@ -78,6 +78,7 @@ export default function StudentPortal({ regNo, token }) {
     </div>
   );
 }
+
 
 
 
