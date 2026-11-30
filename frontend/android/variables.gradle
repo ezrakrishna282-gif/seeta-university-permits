@@ -1,5 +1,5 @@
 ﻿ext {
-    minSdkVersion = 21
+    minSdkVersion = 23
     compileSdkVersion = 36
     targetSdkVersion = 36
     androidxActivityVersion = '1.11.0'
@@ -14,3 +14,4 @@
     androidxEspressoCoreVersion = '3.7.0'
     cordovaAndroidVersion = '14.0.1'
 }
+
