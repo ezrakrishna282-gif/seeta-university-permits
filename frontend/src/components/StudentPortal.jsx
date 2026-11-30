@@ -1,5 +1,6 @@
 ﻿import React, { useState, useEffect } from 'react';
 import { QRCodeCanvas } from 'qrcode.react';
+const downloadPermitFile = (student, papers) => { const c = document.createElement('canvas'); c.width = 900; c.height = 1150; const ctx = c.getContext('2d'); ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,900,1150); ctx.strokeStyle = '#091342'; ctx.lineWidth = 8; ctx.strokeRect(24,24,852,1102); ctx.fillStyle = '#091342'; ctx.font = 'bold 28px Arial'; ctx.fillText('SEETA UNIVERSITY - OFFICIAL EXAM PERMIT 2026', 50, 80); ctx.fillStyle = '#b59a3a'; ctx.font = 'bold 18px Arial'; ctx.fillText(student.faculty_name || '', 50, 112); ctx.fillStyle = '#0f172a'; ctx.font = '18px Arial'; const info = ['Name: ' + student.full_name, 'Reg No: ' + student.reg_no, 'Programme: ' + student.programme + ' (' + (student.course_duration||'3 Years') + ')', 'Academic Level: ' + (student.year_of_study||'Year 1') + ' | ' + (student.trimester||'Trimester I') + ' | ' + (student.academic_year||'2025/2026'), 'Study Mode: ' + (student.study_mode||'Day') + ' - ' + (student.campus||'Main Campus - Mukono'), 'Permit Status: ' + (student.permit_status===2?'SPECIAL OVERRIDE':'ELIGIBLE - CLEARED')]; info.forEach((line,i)=>ctx.fillText(line, 50, 165 + i*32)); const qr = document.querySelector('.official-permit canvas'); if (qr) ctx.drawImage(qr, 640, 145, 200, 200); ctx.font = 'bold 16px Arial'; ctx.fillText('ASSIGNED EXAMINATION PAPERS (' + papers.length + ')', 50, 405); ctx.font = '15px Arial'; papers.forEach((p, idx) => { const y = 445 + idx*42; ctx.fillText((idx+1)+'. '+(p.module_code||'')+' - '+(p.module_name||'')+' | '+String(p.exam_date||'').split('T')[0]+' @ '+(p.exam_time||'')+' | '+(p.venue||'')+' ['+(p.paper_type||'NORMAL')+']', 50, y); }); const a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = 'Seeta-Permit-' + String(student.reg_no).replace(/[^A-Za-z0-9]/g,'_') + '.png'; a.click(); };
 import { apiRequest, assetUrl } from '../api';
 
 export default function StudentPortal({ regNo, token }) {
@@ -50,14 +51,14 @@ export default function StudentPortal({ regNo, token }) {
         </div>
       ) : (
         <div>
-          <button className="no-print" onClick={() => window.print()} style={{ marginBottom: '16px', padding: '10px 20px', background: '#091342', color: '#fff', border: 'none', borderRadius: '5px', fontWeight: 'bold', cursor: 'pointer' }}>Print Official Permit</button>
+          <div className='no-print' style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '16px' }}><button onClick={() => window.print()} style={{ padding: '10px 20px', background: '#091342', color: '#fff', border: 'none', borderRadius: '5px', fontWeight: 'bold', cursor: 'pointer' }}>Print Official Permit</button><button onClick={() => downloadPermitFile(s, papers)} style={{ padding: '10px 20px', background: '#15803d', color: '#fff', border: 'none', borderRadius: '5px', fontWeight: 'bold', cursor: 'pointer' }}>Download Permit (Mobile / PC)</button></div>
           <div className="official-permit" style={{ border: '3px double #091342', borderRadius: '8px', padding: '26px', background: '#fff', maxWidth: '720px', margin: '0 auto', position: 'relative', overflow: 'visible' }}>
             <img src="./seeta.logo.png" alt="" style={{ position: 'absolute', top: '52%', left: '50%', transform: 'translate(-50%, -50%)', width: '250px', opacity: 0.08, pointerEvents: 'none' }} />
             <div style={{ display: 'flex', alignItems: 'center', gap: '16px', borderBottom: '2px solid #b59a3a', paddingBottom: '12px', marginBottom: '18px' }}>
               <img src="./seeta.logo.png" alt="" style={{ width: '72px', height: '72px', objectFit: 'contain' }} />
               <div><h2 style={{ margin: 0, color: '#091342' }}>SEETA UNIVERSITY — EXAM PERMIT 2026</h2><small style={{ color: '#b59a3a', fontWeight: 'bold' }}>{s.faculty_name}</small></div>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '18px', marginBottom: '18px' }}>
+            <div className='su-permit-top' style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '18px', marginBottom: '18px' }}>
               {s.photo_url ? <img src={assetUrl(s.photo_url)} alt="Student" style={{ width: '110px', height: '120px', objectFit: 'cover', border: '2px solid #091342', borderRadius: '4px' }} /> : <div style={{ width: '110px', height: '120px', border: '2px solid #091342', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px' }}>PASSPORT PHOTO</div>}
               <div style={{ flex: 1, minWidth: 0, fontSize: '13.5px', lineHeight: '1.65' }}>
                 <p style={{ margin: 0 }}><strong>Name:</strong> {s.full_name}</p>
@@ -78,6 +79,7 @@ export default function StudentPortal({ regNo, token }) {
     </div>
   );
 }
+
 
 
 

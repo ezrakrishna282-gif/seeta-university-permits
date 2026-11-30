@@ -83,7 +83,7 @@ export default function InvigilatorPortal({ token, name }) {
   };
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+    <div className='su-invig-grid' style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
       <div style={{ background: 'rgba(255,255,255,0.96)', padding: '22px', borderRadius: '8px' }}>
         <h3 style={{ marginTop: 0, color: '#091342' }}>1. Live Camera QR Permit Scanner</h3>
         <div style={{ marginBottom: '12px' }}>
@@ -154,19 +154,19 @@ export default function InvigilatorPortal({ token, name }) {
         <h3 style={{ marginTop: 0, color: '#091342' }}>3. Submit Exam Report</h3>
         {reportMessage && <p role="status">{reportMessage}</p>}
         <form onSubmit={submitReport} style={{ display: 'grid', gap: '12px' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
             <select value={report.invigilator_name} onChange={e => { if (e.target.value === '__NEW__') { const n = prompt('Enter Invigilator Name:'); if (n) setReport({ ...report, invigilator_name: n }); } else setReport({ ...report, invigilator_name: e.target.value }); }} style={{ padding: '9px' }}><option value=''>Select Invigilator</option>{[...new Map([{username:'INV',full_name:name||'Dr. Sarah Namukasa'},...catalog.invigilators].filter(x=>x.full_name).map(x=>[x.full_name,x])).values()].map(i => <option key={i.full_name} value={i.full_name}>{i.full_name}</option>)}<option value='__NEW__'>+ Type New Invigilator...</option></select>
             <select value={report.faculty_name} onChange={e => { if (e.target.value === '__NEW__') { const f = prompt('Enter Faculty Name:'); if (f) setReport({ ...report, faculty_name: f }); } else setReport({ ...report, faculty_name: e.target.value }); }} style={{ padding: '9px' }}><option value=''>Select Faculty</option>{[...new Set(['Faculty of Engineering and Technology','Faculty of Business and Management','Faculty of Computing and Information Science','Faculty of Education and Humanities','Faculty of Health Sciences','Faculty of Law and Governance',...catalog.faculties.map(f=>f.faculty_name)].filter(Boolean))].map(f => <option key={f} value={f}>{f}</option>)}<option value='__NEW__'>+ Type New Faculty...</option></select>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
             <select value={report.module_code} onChange={e => { if (e.target.value === '__NEW__') { const c = prompt('Enter Module Code:'); if (c) setReport({ ...report, module_code: c.toUpperCase() }); } else { const m = catalog.modules.find(x => x.module_code === e.target.value); setReport({ ...report, module_code: e.target.value, module_name: m?.module_name || report.module_name, faculty_name: m?.faculty_name || report.faculty_name, venue: m?.venue || report.venue, exam_date: m?.exam_date ? String(m.exam_date).slice(0,10) : report.exam_date }); } }} style={{ padding: '9px' }}><option value=''>Select Module Code</option>{catalog.modules.map(m => <option key={m.module_code} value={m.module_code}>{m.module_code} - {m.module_name}</option>)}<option value='__NEW__'>+ Type New Module Code...</option></select>
             <select value={report.module_name} onChange={e => { if (e.target.value === '__NEW__') { const n = prompt('Enter Module Name:'); if (n) setReport({ ...report, module_name: n }); } else { const m = catalog.modules.find(x => x.module_name === e.target.value); setReport({ ...report, module_name: e.target.value, module_code: m?.module_code || report.module_code, faculty_name: m?.faculty_name || report.faculty_name, venue: m?.venue || report.venue, exam_date: m?.exam_date ? String(m.exam_date).slice(0,10) : report.exam_date }); } }} style={{ padding: '9px' }}><option value=''>Select Module Name</option>{catalog.modules.map(m => <option key={m.module_name} value={m.module_name}>{m.module_name} ({m.module_code})</option>)}<option value='__NEW__'>+ Type New Module Name...</option></select>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
             <input placeholder="Exam Date" type="date" value={report.exam_date} onChange={e => setReport({ ...report, exam_date: e.target.value })} style={{ padding: '9px' }} />
             <select value={report.venue} onChange={e => { if (e.target.value === '__NEW__') { const v = prompt('Enter Exam Venue:'); if (v) setReport({ ...report, venue: v.toUpperCase() }); } else setReport({ ...report, venue: e.target.value }); }} style={{ padding: '9px' }}><option value=''>Select Exam Venue</option>{[...new Set(['MAIN HALL A','MAIN HALL B','ICT LAB 1','SCIENCE BLOCK ROOM 4','AUDITORIUM',...catalog.modules.map(m=>m.venue)].filter(Boolean))].map(v => <option key={v} value={v}>{v}</option>)}<option value='__NEW__'>+ Type New Venue...</option></select>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
             <input placeholder="Present Count" type="number" value={report.present_count} onChange={e => setReport({ ...report, present_count: e.target.value })} style={{ padding: '9px' }} />
             <input placeholder="Absent Count" type="number" value={report.absent_count} onChange={e => setReport({ ...report, absent_count: e.target.value })} style={{ padding: '9px' }} />
           </div>
@@ -182,5 +182,6 @@ export default function InvigilatorPortal({ token, name }) {
     </div>
   );
 }
+
 
 
