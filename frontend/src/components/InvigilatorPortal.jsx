@@ -88,7 +88,7 @@ export default function InvigilatorPortal({ token, name }) {
         <h3 style={{ marginTop: 0, color: '#091342' }}>1. Live Camera QR Permit Scanner</h3>
         <div style={{ marginBottom: '12px' }}>
           <label style={{ fontSize: '12px', fontWeight: 'bold', display: 'block', marginBottom: '4px' }}>Exam Venue:</label>
-          <input placeholder="Enter Exam Venue (e.g. MAIN HALL A)" value={venue} onChange={e => setVenue(e.target.value)} required style={{ width: '100%', padding: '9px', boxSizing: 'border-box' }} />
+          <select value={venue} onChange={e => { if (e.target.value === '__NEW_V__') { const v = prompt('Enter New Exam Venue:'); if (v) setVenue(v.toUpperCase()); } else setVenue(e.target.value); }} style={{ width: '100%', padding: '9px', boxSizing: 'border-box' }}>{['MAIN HALL A','MAIN HALL B','ICT LAB 1','SCIENCE BLOCK ROOM 4','AUDITORIUM', ...(venue && !['MAIN HALL A','MAIN HALL B','ICT LAB 1','SCIENCE BLOCK ROOM 4','AUDITORIUM'].includes(venue) ? [venue] : [])].map(v => <option key={v} value={v}>{v}</option>)}<option value='__NEW_V__'>+ Type New Venue...</option></select>
         </div>
 
         <div style={{ background: '#0f172a', borderRadius: '6px', padding: '10px', marginBottom: '12px', textAlign: 'center' }}>
@@ -182,3 +182,4 @@ export default function InvigilatorPortal({ token, name }) {
     </div>
   );
 }
+
