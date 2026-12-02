@@ -18,10 +18,10 @@ if (!app.requestSingleInstanceLock()) {
 
   function configureLocalPermissions() {
     session.defaultSession.setPermissionCheckHandler((webContents, permission) => {
-      return permission === 'media' && Boolean(webContents?.getURL().startsWith('file://'));
+      return permission === 'media' && Boolean((webContents?.getURL().startsWith('file://') || webContents?.getURL().startsWith('https://seeta-university-permits.onrender.com')));
     });
     session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
-      callback(permission === 'media' && webContents.getURL().startsWith('file://'));
+      callback(permission === 'media' && (webContents.getURL().startsWith('file://') || webContents.getURL().startsWith('https://seeta-university-permits.onrender.com')));
     });
   }
 
@@ -55,9 +55,7 @@ if (!app.requestSingleInstanceLock()) {
     mainWindow.webContents.setWindowOpenHandler(({ url }) => ({
       action: url === 'about:blank' ? 'allow' : 'deny'
     }));
-    mainWindow.loadFile(indexPath).catch((error) => {
-      dialog.showErrorBox('App Load Error', error.message);
-    });
+    mainWindow.loadURL('https://seeta-university-permits.onrender.com').catch(() => mainWindow.loadFile(indexPath));
     mainWindow.on('closed', () => { mainWindow = null; });
   }
 
