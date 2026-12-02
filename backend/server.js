@@ -1,4 +1,4 @@
-﻿process.on('unhandledRejection', err => console.error('Handled Promise Error:', err.message));
+process.on('unhandledRejection', err => console.error('Handled Promise Error:', err.message));
 require('dotenv').config();
 const express = require('express');
 const jwt = require('jsonwebtoken');
@@ -41,7 +41,10 @@ const SECRET = process.env.QR_SECRET_KEY || 'seeta_uni_super_secret_2026';
   } catch (err) { console.error('Database initialization:', err.message); }
 } catch (err) { console.error('DB Init Notice:', err.message); } })();
 
-app.get('/api/public/catalog', async (req,res) => { try { const [faculties]=await pool.query('SELECT * FROM su_faculties ORDER BY faculty_name'); const [lecturers]=await pool.query('SELECT * FROM su_lecturers ORDER BY lecturer_name'); const [invigilators]=await pool.query('SELECT username,full_name FROM su_staff WHERE role="INVIGILATOR" ORDER BY full_name'); const [modules]=await pool.query('SELECT * FROM su_modules ORDER BY module_code'); const [students]=await pool.query('SELECT reg_no,full_name,faculty_name,programme FROM su_students ORDER BY full_name'); res.json({faculties,lecturers,invigilators,modules,students}); } catch(e){ res.json({faculties:[],lecturers:[],invigilators:[],modules:[],students:[]}); } }); app.get('/api/health', async (req,res) => { try { await pool.query('SELECT 1'); res.json({status:'OK'}); } catch(e){res.status(500).json({error:e.message});} });
+app.get('/api/public/catalog', async (req,res) => { try { const [faculties]=await pool.query('SELECT * FROM su_faculties ORDER BY faculty_name'); const [lecturers]=await pool.query('SELECT * FROM su_lecturers ORDER BY lecturer_name'); const [invigilators]=await pool.query('SELECT username,full_name FROM su_staff WHERE role="INVIGILATOR" ORDER BY full_name'); const [modules]=await pool.query('SELECT * FROM su_modules ORDER BY module_code'); const [students]=await pool.query('SELECT reg_no,full_name,faculty_name,programme FROM su_students ORDER BY full_name'); res.json({faculties,lecturers,invigilators,modules,students}); } catch(e){ res.json({faculties:[],lecturers:[],invigilators:[],modules:[],students:[]}); } }); const permitFiles = new Map();
+app.post('/api/permit/render-file', (req, res) => { const { dataUrl, filename } = req.body || {}; const m = String(dataUrl || '').match(/^data:image\/png;base64,(.+)$/); if (!m) return res.status(400).json({ error: 'Invalid permit image.' }); const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7); const safeName = String(filename || 'Seeta-Exam-Permit.png').replace(/[^A-Za-z0-9._-]/g, '_'); permitFiles.set(id, { buf: Buffer.from(m[1], 'base64'), name: safeName }); setTimeout(() => permitFiles.delete(id), 300000); res.json({ url: '/api/permit/file/' + id }); });
+app.get('/api/permit/file/:id', (req, res) => { const item = permitFiles.get(req.params.id); if (!item) return res.status(404).send('Expired'); res.setHeader('Content-Type', 'image/png'); res.setHeader('Content-Disposition', 'attachment; filename="' + item.name + '"' ); res.send(item.buf); });
+app.get('/api/health', async (req,res) => { try { await pool.query('SELECT 1'); res.json({status:'OK'}); } catch(e){res.status(500).json({error:e.message});} });
 
 app.post('/api/portal/login', async (req,res) => {
   const {panel,username,password}=req.body;
