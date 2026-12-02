@@ -18,10 +18,10 @@ if (!app.requestSingleInstanceLock()) {
 
   function configureLocalPermissions() {
     session.defaultSession.setPermissionCheckHandler((webContents, permission) => {
-      return permission === 'media' && Boolean(((webContents?.getURL().startsWith('file://') || webContents?.getURL().startsWith('https://seeta-university-permits.onrender.com')) || webContents?.getURL().startsWith('https://seeta-university-permits.onrender.com')));
+      return permission === 'media' && Boolean((((webContents?.getURL().startsWith('file://') || webContents?.getURL().startsWith('https://seeta-university-permits.onrender.com')) || webContents?.getURL().startsWith('https://seeta-university-permits.onrender.com')) || webContents?.getURL().startsWith('https://seeta-university-permits.onrender.com')));
     });
     session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
-      callback(permission === 'media' && ((webContents.getURL().startsWith('file://') || webContents.getURL().startsWith('https://seeta-university-permits.onrender.com')) || webContents.getURL().startsWith('https://seeta-university-permits.onrender.com')));
+      callback(permission === 'media' && (((webContents.getURL().startsWith('file://') || webContents.getURL().startsWith('https://seeta-university-permits.onrender.com')) || webContents.getURL().startsWith('https://seeta-university-permits.onrender.com')) || webContents.getURL().startsWith('https://seeta-university-permits.onrender.com')));
     });
   }
 
