@@ -72,12 +72,12 @@ export default function App() { const [showSplash, setShowSplash] = React.useSta
   return (
     <div style={{ minHeight: '100vh', background: '#f0f4f8', position: 'relative' }}>
       <Watermark />
-      <header style={{ position: 'relative', zIndex: 2, background: '#091342', color: '#fff', padding: '14px 32px', display: 'flex', alignItems: 'center', gap: '14px', borderBottom: '4px solid #b59a3a' }}>
+      <header style={{ position: 'relative', zIndex: 2, background: 'linear-gradient(135deg, #060d2e 0%, #091342 65%, #112266 100%)', color: '#fff', padding: '16px 32px', boxShadow: '0 4px 18px rgba(6,13,46,0.22)', display: 'flex', alignItems: 'center', gap: '14px', borderBottom: '4px solid #b59a3a' }}>
         <img src="./seeta.logo.png" alt="" style={{ width: '54px', height: '54px', background: '#fff', padding: '4px', borderRadius: '8px', objectFit: 'contain' }} />
-        <div><h1 style={{ margin: 0, fontSize: '20px' }}>SEETA UNIVERSITY</h1><small style={{ color: '#e2d18b', fontWeight: 'bold', letterSpacing: '1px' }}>ACCENDE MENTIBUS  |  PERMIT VERIFICATION SYSTEM</small></div>
+        <div><h1 style={{ margin: 0, fontSize: '20px' }}>SEETA UNIVERSITY</h1><small style={{ color: '#e2d18b', fontWeight: 'bold', letterSpacing: '1px' }}>ACCENDE MENTIBUS  |  OFFICE OF THE ACADEMIC REGISTRAR - EXAMINATION PERMIT SYSTEM</small></div>
       </header>
       <div style={{ position: 'relative', zIndex: 1, maxWidth: '1020px', width: '92%', margin: '30px auto' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(215px, 1fr))', gap: '16px', marginBottom: '26px' }}>
+        <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(190px,1fr))',gap:'10px',marginBottom:'18px'}}>{[['QR Security','Tamper-proof permit verification'],['Auto Clearance','Live tuition & hold enforcement'],['Voice Scanner','Audible Valid / Invalid hall check'],['Multi-Platform','Web, Windows Desktop & Android']].map(([t,s])=><div key={t} style={{background:'rgba(255,255,255,0.92)',padding:'10px 14px',borderRadius:'6px',borderLeft:'4px solid #b59a3a',boxShadow:'0 2px 6px rgba(0,0,0,0.04)'}}><div style={{fontSize:'12px',fontWeight:'800',color:'#091342'}}>{t}</div><div style={{fontSize:'11px',color:'#475569'}}>{s}</div></div>)}</div><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(215px, 1fr))', gap: '16px', marginBottom: '26px' }}>
           {[['STUDENT', 'Student Panel', 'View tuition balance, clearance & print permit'], ['ADMIN', 'Admin Panel', 'Register students, special permits, suspend & staff'], ['INVIGILATOR', 'Invigilator Panel', 'Live camera QR scanner & hall audit reports'], ['HELP', 'Help', 'Login instructions & password recovery']].map(([id, title, desc]) => (
             <div key={id} onClick={() => switchCard(id)} style={{ background: panel === id ? '#091342' : 'rgba(255,255,255,0.95)', color: panel === id ? '#fff' : '#091342', padding: '20px', borderRadius: '8px', cursor: 'pointer', border: panel === id ? '2px solid #b59a3a' : '1px solid #cbd5e1' }}>
               <h3 style={{ margin: '0 0 6px', color: panel === id ? '#e2d18b' : '#091342' }}>{title}</h3>
@@ -118,7 +118,7 @@ export default function App() { const [showSplash, setShowSplash] = React.useSta
           </div>
         )}
         <p style={{ textAlign: 'center', color: serviceStatus === 'ready' ? '#166534' : '#9a3412', fontSize: '13px', fontWeight: 'bold' }}>
-          {serviceStatus === 'ready' ? 'Local database ready. Core services work without internet.' : serviceStatus === 'starting' ? 'Starting local services | ' : 'Local service unavailable. Restart the application.'}
+          {serviceStatus === 'ready' ? 'System Online & Synchronized  |  Seeta University Academic Registry - P.O. Box 412, Mukono, Uganda' : serviceStatus === 'starting' ? 'Starting local services | ' : 'Local service unavailable. Restart the application.'}
         </p>
       </div>
     </div>
