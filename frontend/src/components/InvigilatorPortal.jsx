@@ -91,12 +91,13 @@ export default function InvigilatorPortal({ token, name }) {
   };
 
   return (
-    <datalist id="inv-dl-venues">{[...new Set(['MAIN HALL A','MAIN HALL B','ICT LAB 1','SCIENCE BLOCK ROOM 4','AUDITORIUM',...(catalog?.modules||[]).map(m=>m.venue)].filter(Boolean))].map(v => <option key={v} value={v} />)}</datalist>
+    <div className='su-invig-grid' style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+<datalist id="inv-dl-venues">{[...new Set(['MAIN HALL A','MAIN HALL B','ICT LAB 1','SCIENCE BLOCK ROOM 4','AUDITORIUM',...(catalog?.modules||[]).map(m=>m.venue)].filter(Boolean))].map(v => <option key={v} value={v} />)}</datalist>
 <datalist id="inv-dl-mod-codes">{(catalog?.modules||[]).map(m => <option key={m.module_code} value={m.module_code}>{m.module_name}</option>)}</datalist>
 <datalist id="inv-dl-mod-names">{(catalog?.modules||[]).map(m => <option key={m.module_name} value={m.module_name}>{m.module_code}</option>)}</datalist>
 <datalist id="inv-dl-invigs">{[...new Map([{username:'INV',full_name:name||'Dr. Sarah Namukasa'},...(catalog?.invigilators||[])].filter(x=>x.full_name).map(x=>[x.full_name,x])).values()].map(i => <option key={i.full_name} value={i.full_name} />)}</datalist>
 <datalist id="inv-dl-faculties">{[...new Set(['Faculty of Engineering and Technology','Faculty of Business and Management','Faculty of Computing and Information Science','Faculty of Education and Humanities','Faculty of Health Sciences','Faculty of Law and Governance',...(catalog?.faculties||[]).map(f=>f.faculty_name)].filter(Boolean))].map(f => <option key={f} value={f} />)}</datalist>
-<div className='su-invig-grid' style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+
       <div style={{ background: 'rgba(255,255,255,0.96)', padding: '22px', borderRadius: '8px' }}>
         <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:'8px',marginBottom:'10px'}}><h3 style={{ margin: 0, color: '#091342' }}>1. Live Camera QR Permit Scanner</h3><button type='button' onClick={() => setVoiceOn(v => !v)} style={{padding:'6px 10px',background:voiceOn?'#15803d':'#64748b',color:'#fff',border:0,borderRadius:'4px',fontSize:'12px',fontWeight:'bold',cursor:'pointer'}}>{voiceOn ? 'Voice: ON (Valid/Invalid)' : 'Voice: MUTED'}</button></div>
         <div style={{ marginBottom: '12px' }}>
