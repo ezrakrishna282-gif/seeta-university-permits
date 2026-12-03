@@ -1,5 +1,5 @@
 const isNativeApp = typeof window !== 'undefined' && (window.Capacitor?.isNativePlatform?.() || (window.location.hostname === 'localhost' && window.location.port === ''));
-const API_BASE = (window.seetaConfig?.apiBase || import.meta.env.VITE_API_URL || (!isNativeApp && window.location.protocol.startsWith('http') ? window.location.origin : 'https://seeta-university-permits.onrender.com')).replace(/\/$/, '');
+const API_BASE = (import.meta.env.VITE_API_URL || (!isNativeApp && window.location.protocol.startsWith('http') ? window.location.origin : 'https://seeta-university-permits.onrender.com')).replace(/\/$/, '');
 const CACHE_KEY = 'seeta_offline_cache_v1';
 const QUEUE_KEY = 'seeta_offline_queue_v1';
 const readCache = () => { try { return JSON.parse(localStorage.getItem(CACHE_KEY) || '{}'); } catch { return {}; } };
@@ -52,7 +52,7 @@ export async function apiRequest(path, { token, ...options } = {}) {
   try {
     const ctrl = new AbortController(); const tid = setTimeout(() => ctrl.abort(), 3500); const response = await fetch(apiUrl(path), { ...options, headers, signal: ctrl.signal }).finally(() => clearTimeout(tid));
     const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(payload.error || `Server returned ${response.status}.`);
+    if (!response.ok) { if (response.status >= 500) return offlineFallback(path, options); throw new Error(payload.error || `Server returned ${response.status}.`); }
     if (method === 'GET') writeCache(path, payload);
     if (path.includes('/api/student/me') && payload.student) { writeCache('student_' + String(payload.student.reg_no).toUpperCase(), payload); writeCache('offline_active_reg', String(payload.student.reg_no).toUpperCase()); }
     if (path.includes('/api/portal/login') && payload.reg_no) writeCache('offline_active_reg', String(payload.reg_no).toUpperCase());
