@@ -8,7 +8,7 @@ export default function InvigilatorPortal({ token, name }) {
   const [res, setRes] = useState(null);
   const [summary, setSummary] = useState(null); const [catalog, setCatalog] = useState({ faculties: [], lecturers: [], invigilators: [], modules: [], students: [] });
   const [cameraActive, setCameraActive] = useState(false);
-  const [cameraError, setCameraError] = useState('');
+  const [cameraError, setCameraError] = useState(''); const [voiceOn, setVoiceOn] = useState(true); const announceResult = (isValid) => { if (!voiceOn) return; try { const ctx = new (window.AudioContext || window.webkitAudioContext)(); const osc = ctx.createOscillator(); const gain = ctx.createGain(); osc.connect(gain); gain.connect(ctx.destination); gain.gain.value = 0.25; osc.frequency.value = isValid ? 880 : 240; osc.start(); if (isValid) setTimeout(() => { osc.frequency.value = 1320; }, 140); setTimeout(() => { osc.stop(); ctx.close(); }, 340); } catch {} try { if ('speechSynthesis' in window) { window.speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(isValid ? 'Valid' : 'Invalid'); u.volume = 1; u.rate = 0.95; u.pitch = isValid ? 1.05 : 0.85; window.speechSynthesis.speak(u); } } catch {} }; const extractQrReg = (raw) => { const s = String(raw || '').trim(); if (!s) return ''; try { const j = JSON.parse(s); return String(j.reg_no || j.regNo || j.token || s).trim(); } catch {} const m = s.match(/([0-9]{2}\/[0-9]{2}\/[A-Z0-9]+\/[A-Z]\/[0-9]+)/i); return m ? m[1].toUpperCase() : s; };
   const [report, setReport] = useState({ invigilator_name: name || '', faculty_name: '', module_code: '', module_name: '', venue: 'MAIN HALL A', exam_date: '', present_count: 0, absent_count: 0, malpractice_notes: '', general_remarks: '' });
   const [reportMessage, setReportMessage] = useState('');
   const scannerRef = useRef(null);
@@ -22,12 +22,16 @@ export default function InvigilatorPortal({ token, name }) {
   }, [token]);
 
   const verifyCode = async (codeToVerify) => {
-    const clean = (codeToVerify || '').trim();
+    const clean = extractQrReg(codeToVerify);
     if (!clean) return;
+    setQrToken(clean);
     try {
-      setRes(await apiRequest('/api/invigilator/verify', { token, method: 'POST', body: JSON.stringify({ qrToken: clean, venue }) }));
+      const out = await apiRequest('/api/invigilator/verify', { token, method: 'POST', body: JSON.stringify({ qrToken: clean, venue }) });
+      setRes(out);
+      announceResult(Boolean(out && out.valid));
     } catch (error) {
       setRes({ valid: false, message: error.message });
+      announceResult(false);
     }
     loadSummary(); apiRequest('/api/public/catalog', { token }).then(setCatalog).catch(() => {});
   };
@@ -39,7 +43,7 @@ export default function InvigilatorPortal({ token, name }) {
       if (scannerRef.current) { await scannerRef.current.stop().catch(() => {}); scannerRef.current = null; }
       setCameraActive(true);
       await new Promise(r => setTimeout(r, 150));
-      const html5QrCode = new Html5Qrcode('qr-camera-box');
+      const html5QrCode = new Html5Qrcode('qr-camera-box', { experimentalFeatures: { useBarCodeDetectorIfSupported: true }, verbose: false });
       scannerRef.current = html5QrCode;
       let camConfig = { facingMode: 'environment' };
       try { const cams = await Html5Qrcode.getCameras(); if (cams && cams.length) { const back = cams.find(c => /back|rear|environment/i.test(c.label)); camConfig = back ? back.id : cams[cams.length - 1].id; } } catch {}
@@ -90,7 +94,7 @@ export default function InvigilatorPortal({ token, name }) {
   return (
     <div className='su-invig-grid' style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
       <div style={{ background: 'rgba(255,255,255,0.96)', padding: '22px', borderRadius: '8px' }}>
-        <h3 style={{ marginTop: 0, color: '#091342' }}>1. Live Camera QR Permit Scanner</h3>
+        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:'8px',marginBottom:'10px'}}><h3 style={{ margin: 0, color: '#091342' }}>1. Live Camera QR Permit Scanner</h3><button type='button' onClick={() => setVoiceOn(v => !v)} style={{padding:'6px 10px',background:voiceOn?'#15803d':'#64748b',color:'#fff',border:0,borderRadius:'4px',fontSize:'12px',fontWeight:'bold',cursor:'pointer'}}>{voiceOn ? 'Voice: ON (Valid/Invalid)' : 'Voice: MUTED'}</button></div>
         <div style={{ marginBottom: '12px' }}>
           <label style={{ fontSize: '12px', fontWeight: 'bold', display: 'block', marginBottom: '4px' }}>Exam Venue:</label>
           <select value={venue} onChange={e => { if (e.target.value === '__NEW_V__') { const v = prompt('Enter New Exam Venue:'); if (v) setVenue(v.toUpperCase()); } else setVenue(e.target.value); }} style={{ width: '100%', padding: '9px', boxSizing: 'border-box' }}>{['MAIN HALL A','MAIN HALL B','ICT LAB 1','SCIENCE BLOCK ROOM 4','AUDITORIUM', ...(venue && !['MAIN HALL A','MAIN HALL B','ICT LAB 1','SCIENCE BLOCK ROOM 4','AUDITORIUM'].includes(venue) ? [venue] : [])].map(v => <option key={v} value={v}>{v}</option>)}<option value='__NEW_V__'>+ Type New Venue...</option></select>
