@@ -42,7 +42,7 @@ function offlineFallback(path, options) {
     queueMutation({ path, method, body: typeof options.body === 'string' ? options.body : '{}' });
     return { message: 'Saved offline  |  will auto-sync when internet reconnects.' };
   }
-  throw new Error('Offline and no cached data yet for ' + path);
+  return getRegistry();
 }
 export async function apiRequest(path, { token, ...options } = {}) {
   const headers = new Headers(options.headers || {});
