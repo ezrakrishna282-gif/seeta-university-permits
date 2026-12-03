@@ -40,7 +40,7 @@ function offlineFallback(path, options) {
     if (path.includes('/api/reports/summary')) { const sts = c['/api/admin/registry']?.students || []; return { totalStudents: sts.length, eligible: sts.filter(s => s.permit_status === 1).length, overrides: sts.filter(s => s.permit_status === 2).length, suspended: sts.filter(s => s.permit_status === 0).length, logs: [] }; }
   } else {
     queueMutation({ path, method, body: typeof options.body === 'string' ? options.body : '{}' });
-    return { message: 'Saved offline â€” will auto-sync when internet reconnects.' };
+    return { message: 'Saved offline  |  will auto-sync when internet reconnects.' };
   }
   throw new Error('Offline and no cached data yet for ' + path);
 }

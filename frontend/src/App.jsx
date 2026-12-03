@@ -50,7 +50,7 @@ export default function App() { const [showSplash, setShowSplash] = React.useSta
         <nav className="no-print" style={{ position: 'relative', zIndex: 2, background: '#091342', color: '#fff', padding: '12px 30px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', borderBottom: '4px solid #b59a3a' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <img src="/seeta.logo.png" alt="" style={{ width: '48px', height: '48px', background: '#fff', padding: '3px', borderRadius: '6px', objectFit: 'contain' }} />
-            <div><h2 style={{ margin: 0, fontSize: '18px' }}>SEETA UNIVERSITY â€” {auth.role} PANEL</h2><small style={{ color: '#e2d18b' }}>Welcome, {auth.name}</small></div>
+            <div><h2 style={{ margin: 0, fontSize: '18px' }}>SEETA UNIVERSITY  |  {auth.role} PANEL</h2><small style={{ color: '#e2d18b' }}>Welcome, {auth.name}</small></div>
           </div>
           <button onClick={() => setAuth(null)} style={{ padding: '8px 16px', background: '#dc2626', color: '#fff', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: 'pointer' }}>Sign Out</button>
         </nav>
@@ -74,7 +74,7 @@ export default function App() { const [showSplash, setShowSplash] = React.useSta
       <Watermark />
       <header style={{ position: 'relative', zIndex: 2, background: '#091342', color: '#fff', padding: '14px 32px', display: 'flex', alignItems: 'center', gap: '14px', borderBottom: '4px solid #b59a3a' }}>
         <img src="/seeta.logo.png" alt="" style={{ width: '54px', height: '54px', background: '#fff', padding: '4px', borderRadius: '8px', objectFit: 'contain' }} />
-        <div><h1 style={{ margin: 0, fontSize: '20px' }}>SEETA UNIVERSITY</h1><small style={{ color: '#e2d18b', fontWeight: 'bold', letterSpacing: '1px' }}>ACCENDE MENTIBUS â€¢ PERMIT VERIFICATION SYSTEM</small></div>
+        <div><h1 style={{ margin: 0, fontSize: '20px' }}>SEETA UNIVERSITY</h1><small style={{ color: '#e2d18b', fontWeight: 'bold', letterSpacing: '1px' }}>ACCENDE MENTIBUS  |  PERMIT VERIFICATION SYSTEM</small></div>
       </header>
       <div style={{ position: 'relative', zIndex: 1, maxWidth: '1020px', width: '92%', margin: '30px auto' }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(215px, 1fr))', gap: '16px', marginBottom: '26px' }}>
@@ -118,7 +118,7 @@ export default function App() { const [showSplash, setShowSplash] = React.useSta
           </div>
         )}
         <p style={{ textAlign: 'center', color: serviceStatus === 'ready' ? '#166534' : '#9a3412', fontSize: '13px', fontWeight: 'bold' }}>
-          {serviceStatus === 'ready' ? 'Local database ready. Core services work without internet.' : serviceStatus === 'starting' ? 'Starting local servicesâ€¦' : 'Local service unavailable. Restart the application.'}
+          {serviceStatus === 'ready' ? 'Local database ready. Core services work without internet.' : serviceStatus === 'starting' ? 'Starting local services | ' : 'Local service unavailable. Restart the application.'}
         </p>
       </div>
     </div>
