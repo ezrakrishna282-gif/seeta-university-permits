@@ -13,7 +13,7 @@ jobs:
           distribution: temurin
           java-version: 21
       - run: cd frontend && rm -rf node_modules && npm install --no-audit --no-fund && chmod -R +x node_modules/.bin && npm run build && npx cap sync android
-      - run: cd frontend/android && chmod +x gradlew && ./gradlew assembleRelease
+      - run: cd frontend/android && chmod +x gradlew && sed -i 's/minSdkVersion.*/minSdkVersion = 24/g' variables.gradle || true; ./gradlew assembleRelease
       - run: keytool -genkey -v -keystore seeta.keystore -alias seeta -keyalg RSA -keysize 2048 -validity 10000 -storepass seeta2026 -keypass seeta2026 -dname "CN=Seeta University,O=Seeta,C=UG" && BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -n 1) && $BT/zipalign -p -f 4 frontend/android/app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk && $BT/apksigner sign --ks seeta.keystore --ks-pass pass:seeta2026 --key-pass pass:seeta2026 --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out Seeta-University-Permits.apk aligned.apk
       - uses: actions/upload-artifact@v4
         with:
