@@ -42,7 +42,7 @@ function offlineFallback(path, options) {
     queueMutation({ path, method, body: typeof options.body === 'string' ? options.body : '{}' });
     return { message: 'Saved offline  |  will auto-sync when internet reconnects.' };
   }
-  return getRegistry();
+  return c['/api/admin/registry'] || { faculties: [], lecturers: [], invigilators: [], modules: [], students: [], papers: [], reports: [] };
 }
 export async function apiRequest(path, { token, ...options } = {}) {
   const headers = new Headers(options.headers || {});
@@ -50,7 +50,7 @@ export async function apiRequest(path, { token, ...options } = {}) {
   if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   const method = (options.method || 'GET').toUpperCase();
   try {
-    const ctrl = new AbortController(); const tid = setTimeout(() => ctrl.abort(), 3500); const response = await fetch(apiUrl(path), { ...options, headers, signal: ctrl.signal }).finally(() => clearTimeout(tid));
+    const ctrl = new AbortController(); const tid = setTimeout(() => ctrl.abort(), 25000); const response = await fetch(apiUrl(path), { ...options, headers, signal: ctrl.signal }).finally(() => clearTimeout(tid));
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) { if (response.status >= 500) return offlineFallback(path, options); throw new Error(payload.error || `Server returned ${response.status}.`); }
     if (method === 'GET') writeCache(path, payload);
