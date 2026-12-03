@@ -114,7 +114,7 @@ export default function InvigilatorPortal({ token, name }) {
         </div>
 
         <form onSubmit={(e) => { e.preventDefault(); verifyCode(qrToken, true); }} style={{ display: 'flex', gap: '8px' }}>
-          <select value={qrToken} onChange={e => { setQrToken(e.target.value); if (e.target.value) verifyCode(e.target.value); }} style={{ maxWidth: '170px', padding: '9px' }}><option value=''>Select Student...</option>{catalog.students.map(st => <option key={st.reg_no} value={st.reg_no}>{st.reg_no} - {st.full_name}</option>)}</select><input placeholder="Or enter Reg No manually" value={qrToken} onChange={e => setQrToken(e.target.value)} style={{ flex: 1, padding: '9px' }} />
+          <select value={qrToken} onChange={e => { setQrToken(e.target.value); if (e.target.value) verifyCode(e.target.value); }} style={{ maxWidth: '170px', padding: '9px' }}><option value=''>Select Student...</option>{(catalog?.students || []).map(st => <option key={st.reg_no} value={st.reg_no}>{st.reg_no} - {st.full_name}</option>)}</select><input placeholder="Or enter Reg No manually" value={qrToken} onChange={e => setQrToken(e.target.value)} style={{ flex: 1, padding: '9px' }} />
           <button type="submit" style={{ padding: '9px 16px', background: '#091342', color: '#fff', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: 'pointer' }}>Verify</button>
         </form>
 
@@ -152,7 +152,7 @@ export default function InvigilatorPortal({ token, name }) {
             </div>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
               <thead><tr style={{ background: '#f8f5e6' }}><th style={{ padding: '6px', border: '1px solid #ddd' }}>Reg No</th><th style={{ padding: '6px', border: '1px solid #ddd' }}>Result</th><th style={{ padding: '6px', border: '1px solid #ddd' }}>Venue</th></tr></thead>
-              <tbody>{summary.logs.map(l => <tr key={l.log_id}><td style={{ padding: '6px', border: '1px solid #ddd' }}>{l.reg_no}</td><td style={{ padding: '6px', border: '1px solid #ddd', fontWeight: 'bold', color: l.result === 'APPROVED' ? '#15803d' : '#dc2626' }}>{l.result}</td><td style={{ padding: '6px', border: '1px solid #ddd' }}>{l.venue}</td></tr>)}</tbody>
+              <tbody>{(summary?.logs || []).map(l => <tr key={l.log_id}><td style={{ padding: '6px', border: '1px solid #ddd' }}>{l.reg_no}</td><td style={{ padding: '6px', border: '1px solid #ddd', fontWeight: 'bold', color: l.result === 'APPROVED' ? '#15803d' : '#dc2626' }}>{l.result}</td><td style={{ padding: '6px', border: '1px solid #ddd' }}>{l.venue}</td></tr>)}</tbody>
             </table>
           </>
         )}

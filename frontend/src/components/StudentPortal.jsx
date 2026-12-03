@@ -95,7 +95,7 @@ export default function StudentPortal({ regNo, token }) {
   if (err) return <div style={{ padding: '20px', background: '#fee2e2', color: '#991b1b', borderRadius: '8px', fontWeight: 'bold' }}>{err}</div>;
   if (!data) return <div>Loading Student Records...</div>;
   const { student: s } = data;
-  const papers = data.papers || data.courses || [];
+  const papers = Array.isArray(data.papers) ? data.papers : Array.isArray(data.courses) ? data.courses : [];
   const billed = Number(s.total_fees || 1850000), paid = Number(s.amount_paid || 0), balance = Math.max(0, billed - paid);
   const eligible = s.permit_status === 1 || s.permit_status === 2;
   const theme = getPermitTheme(s.reg_no), bColor = theme.borderColor || '#091342';
