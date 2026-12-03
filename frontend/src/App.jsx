@@ -8,7 +8,7 @@ export default function App() { const [showSplash, setShowSplash] = React.useSta
   const [auth, setAuth] = useState(null);
   const [panel, setPanel] = useState('STUDENT');
   const [mode, setMode] = useState('LOGIN');
-  const [username, setUsername] = useState('');
+  const [username, setUsername] = useState(''); const [invigilatorName, setInvigilatorName] = useState(''); const [invList, setInvList] = useState([]);
   const [password, setPassword] = useState(''); const [showPwd, setShowPwd] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [verifyVal, setVerifyVal] = useState('');
@@ -20,18 +20,18 @@ export default function App() { const [showSplash, setShowSplash] = React.useSta
     const checkService = () => apiRequest('/api/health')
       .then(() => { if (active) setServiceStatus('ready'); })
       .catch(() => { if (active) setServiceStatus('unavailable'); });
-    checkService();
+    checkService(); apiRequest('/api/public/catalog').then(d => { if (Array.isArray(d?.invigilators)) setInvList(d.invigilators); }).catch(() => {});
     const timer = window.setInterval(checkService, 5000);
     return () => { active = false; window.clearInterval(timer); };
   }, []);
 
-  const switchCard = (p) => { setPanel(p); setMode('LOGIN'); setMsg({ err: false, text: '' }); setUsername(''); setPassword(''); setNewPassword(''); setVerifyVal(''); };
+  const switchCard = (p) => { setPanel(p); setMode('LOGIN'); setMsg({ err: false, text: '' }); setUsername(''); setInvigilatorName(''); setPassword(''); setNewPassword(''); setVerifyVal(''); };
 
   const submitForm = async (e) => {
     e.preventDefault();
     setMsg({ err: false, text: '' });
     const url = mode === 'LOGIN' ? '/api/portal/login' : mode === 'CHANGE' ? '/api/portal/change-password' : '/api/portal/forgot-password';
-    const body = mode === 'LOGIN' ? { panel, username, password } : mode === 'CHANGE' ? { panel, username, currentPassword: password, newPassword } : { panel, username, verificationValue: verifyVal, newPassword };
+    const body = mode === 'LOGIN' ? { panel, username, password, invigilatorName } : mode === 'CHANGE' ? { panel, username, currentPassword: password, newPassword } : { panel, username, verificationValue: verifyVal, newPassword };
     try {
       const data = await apiRequest(url, { method: 'POST', body: JSON.stringify(body) });
       if (mode === 'LOGIN') setAuth(data);
