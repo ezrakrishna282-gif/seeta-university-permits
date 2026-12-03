@@ -96,13 +96,18 @@ app.post('/api/portal/forgot-password', async (req,res) => {
 app.post('/api/admin/upload-photo', upload.single('photo'), (req,res) => { if(!req.file)return res.status(400).json({error:'No photo.'}); res.json({photoUrl:'http://0.0.0.0:5000/uploads/'+req.file.filename}); });
 
 app.get('/api/admin/registry', async (req,res) => {
-  const [facRows]=await pool.query('SELECT * FROM su_faculties ORDER BY faculty_name'); const [extraFac]=await pool.query('SELECT DISTINCT faculty_name FROM su_modules WHERE faculty_name<>"" UNION SELECT DISTINCT faculty_name FROM su_students WHERE faculty_name<>"" UNION SELECT DISTINCT faculty_name FROM su_lecturers WHERE faculty_name<>""'); const seenF=new Set(facRows.map(f=>f.faculty_name)); const faculties=[...facRows,...extraFac.filter(r=>!seenF.has(r.faculty_name)).map((r,idx)=>({faculty_id:9000+idx,faculty_name:r.faculty_name,dean_name:''}))];
-  const [lecturers]=await pool.query('SELECT * FROM su_lecturers ORDER BY lecturer_name');
-  const [invigilators]=await pool.query('SELECT username,full_name FROM su_staff WHERE role="INVIGILATOR"');
-  const [modules]=await pool.query('SELECT * FROM su_modules ORDER BY exam_date');
-  const [students]=await pool.query('SELECT * FROM su_students ORDER BY reg_no');
-  const [papers]=await pool.query('SELECT * FROM su_student_papers ORDER BY exam_date');
-  const [reports]=await pool.query('SELECT * FROM su_exam_reports ORDER BY submitted_at DESC');
+  const [[facRows],[extraFac],[lecturers],[invigilators],[modules],[students],[papers],[reports]] = await Promise.all([
+    pool.query('SELECT * FROM su_faculties ORDER BY faculty_name'),
+    pool.query('SELECT DISTINCT faculty_name FROM su_modules WHERE faculty_name<>"" UNION SELECT DISTINCT faculty_name FROM su_students WHERE faculty_name<>"" UNION SELECT DISTINCT faculty_name FROM su_lecturers WHERE faculty_name<>""'),
+    pool.query('SELECT * FROM su_lecturers ORDER BY lecturer_name'),
+    pool.query('SELECT username,full_name FROM su_staff WHERE role="INVIGILATOR"'),
+    pool.query('SELECT * FROM su_modules ORDER BY exam_date'),
+    pool.query('SELECT * FROM su_students ORDER BY reg_no'),
+    pool.query('SELECT * FROM su_student_papers ORDER BY exam_date'),
+    pool.query('SELECT * FROM su_exam_reports ORDER BY submitted_at DESC')
+  ]);
+  const seenF=new Set(facRows.map(f=>f.faculty_name));
+  const faculties=[...facRows,...extraFac.filter(r=>!seenF.has(r.faculty_name)).map((r,idx)=>({faculty_id:9000+idx,faculty_name:r.faculty_name,dean_name:''}))];
   res.json({faculties,lecturers,invigilators,modules,students,papers,reports});
 });
 app.get('/api/admin/students', async (req,res) => { const [rows]=await pool.query('SELECT * FROM su_students ORDER BY full_name'); res.json(rows); });
