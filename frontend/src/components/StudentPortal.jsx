@@ -88,3 +88,76 @@ const downloadPermitFile = async (student, papers, theme) => {
   }
 };
 
+export default function StudentPortal({ regNo, token }) {
+  const [data, setData] = useState(null);
+  const [err, setErr] = useState('');
+  useEffect(() => { apiRequest('/api/student/' + encodeURIComponent(regNo), { token }).then(setData).catch(e => setErr(e.message || 'Connection error.')); }, [regNo, token]);
+  if (err) return <div style={{ padding: '20px', background: '#fee2e2', color: '#991b1b', borderRadius: '8px', fontWeight: 'bold' }}>{err}</div>;
+  if (!data) return <div>Loading Student Records...</div>;
+  const { student: s } = data;
+  const papers = data.papers || data.courses || [];
+  const billed = Number(s.total_fees || 1850000), paid = Number(s.amount_paid || 0), balance = Math.max(0, billed - paid);
+  const eligible = s.permit_status === 1 || s.permit_status === 2;
+  const theme = getPermitTheme(s.reg_no), bColor = theme.borderColor || '#091342';
+  return (
+    <div>
+      <style>{`@media print { @page { size: A4 landscape; margin: 8mm; } html, body { visibility: hidden !important; background: #fff !important; } .official-permit, .official-permit * { visibility: visible !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; } .official-permit { position: fixed !important; left: 0 !important; top: 0 !important; width: 100% !important; min-width: 0 !important; max-width: 100% !important; box-sizing: border-box !important; margin: 0 !important; padding: 16px !important; box-shadow: none !important; } .no-print { display: none !important; } }`}</style>
+      <div className="no-print" style={{ background: 'rgba(255,255,255,0.96)', padding: '20px', borderRadius: '8px', marginBottom: '20px', borderLeft: '6px solid ' + (eligible ? '#16a34a' : '#dc2626') }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+          <h3 style={{ margin: 0, color: '#091342' }}>Student Academic &amp; Financial Clearance Details</h3>
+          <span style={{ padding: '5px 12px', borderRadius: '20px', fontSize: '12px', fontWeight: 'bold', background: eligible ? '#dcfce7' : '#fee2e2', color: eligible ? '#14532d' : '#991b1b' }}>{s.permit_status === 2 ? 'SPECIAL OVERRIDE PERMIT' : eligible ? 'ELIGIBLE - CLEARED' : 'NOT ELIGIBLE / SUSPENDED'}</span>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
+          <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '6px', border: '1px solid #e2e8f0' }}><small>TOTAL TUITION</small><h3 style={{ margin: '4px 0 0', color: '#091342' }}>UGX {billed.toLocaleString()}</h3></div>
+          <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '6px', border: '1px solid #e2e8f0' }}><small>AMOUNT PAID</small><h3 style={{ margin: '4px 0 0', color: '#15803d' }}>UGX {paid.toLocaleString()}</h3></div>
+          <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '6px', border: '1px solid #e2e8f0' }}><small>BALANCE</small><h3 style={{ margin: '4px 0 0', color: balance > 0 ? '#dc2626' : '#091342' }}>UGX {balance.toLocaleString()}</h3></div>
+        </div>
+      </div>
+      {!eligible ? <div style={{ padding: '20px', background: '#fee2e2', color: '#991b1b', borderRadius: '8px' }}><strong>Status: NOT ELIGIBLE / PERMIT SUSPENDED</strong> (Balance: UGX {balance.toLocaleString()})</div> : (
+        <div>
+          <div className="no-print" style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '16px' }}>
+            <button onClick={() => window.print()} style={{ padding: '10px 20px', background: '#091342', color: '#fff', border: 'none', borderRadius: '5px', fontWeight: 'bold', cursor: 'pointer' }}>Print Official Permit</button>
+            <button onClick={() => downloadPermitFile(s, papers, theme)} style={{ padding: '10px 20px', background: '#15803d', color: '#fff', border: 'none', borderRadius: '5px', fontWeight: 'bold', cursor: 'pointer' }}>Save / Download Permit to Phone Storage</button>
+          </div>
+          <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: '8px' }}>
+            <div className="official-permit" style={{ background: theme.bgColor || '#ffffff', border: '3px double ' + bColor, borderRadius: '6px', padding: '22px 26px', minWidth: '820px', maxWidth: '940px', margin: '0 auto', position: 'relative', color: '#111827', fontFamily: 'Segoe UI, Arial, sans-serif' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '10px' }}>
+                <div style={{ width: '140px' }}><span style={{ display: 'inline-block', padding: '4px 10px', borderRadius: '4px', background: 'rgba(255,255,255,0.85)', border: '1px solid ' + bColor, fontSize: '11px', fontWeight: 'bold', color: '#15803d' }}>{s.permit_status === 2 ? 'SPECIAL OVERRIDE' : 'VERIFIED CLEARED'}</span></div>
+                <div style={{ textAlign: 'center', flex: 1 }}>
+                  <img src="./seeta.logo.png" alt="Seeta Logo" style={{ width: '68px', height: '64px', objectFit: 'contain', display: 'block', margin: '0 auto 4px' }} />
+                  <div style={{ fontSize: '18px', fontWeight: '900', color: bColor }}>SEETA UNIVERSITY</div>
+                  <div style={{ fontSize: '16px', fontWeight: '800', marginTop: '2px' }}>{(theme.permitTitle || 'MODULE ONE EXAMINATION PERMIT').toUpperCase()}</div>
+                </div>
+                <div style={{ width: '132px', textAlign: 'right' }}>{s.photo_url ? <img src={assetUrl(s.photo_url)} alt="Student" style={{ width: '108px', height: '122px', objectFit: 'cover', border: '2px solid ' + bColor, borderRadius: '3px' }} /> : <div style={{ width: '108px', height: '122px', marginLeft: 'auto', border: '2px solid ' + bColor, borderRadius: '3px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: 'bold' }}>PASSPORT PHOTO</div>}</div>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr', gap: '6px 16px', fontSize: '13.5px', marginBottom: '10px' }}>
+                <div><strong>Academic Year:</strong> {s.academic_year || '2026/2027'}</div>
+                <div><strong>Trimester:</strong> {s.trimester || 'ONE'}</div>
+                <div><strong>Year of Study:</strong> {s.year_of_study || 'TWO'}</div>
+                <div style={{ gridColumn: '1 / 3' }}><strong>Faculty/School:</strong> {String(s.faculty_name || '').toUpperCase()}</div>
+                <div><strong>Programme:</strong> {s.programme}</div>
+              </div>
+              <div style={{ borderTop: '1.5px solid ' + bColor, paddingTop: '8px', marginBottom: '12px' }}>
+                <div style={{ fontWeight: '800', fontSize: '14px', marginBottom: '4px', color: bColor }}>Student Details</div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1.3fr 0.6fr', gap: '8px 16px', fontSize: '14px' }}>
+                  <div><strong>Full Name:</strong> {s.full_name}</div>
+                  <div><strong>REG Number:</strong> {s.reg_no}</div>
+                  <div><strong>Gender:</strong> {s.gender || 'M / F'}</div>
+                </div>
+              </div>
+              <div style={{ textAlign: 'center', fontWeight: '900', fontSize: '14.5px', marginBottom: '6px', color: bColor }}>REGISTERED MODULES</div>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', background: 'rgba(255,255,255,0.55)', marginBottom: '14px' }}>
+                <thead><tr style={{ background: 'rgba(0,0,0,0.04)' }}><th style={{ padding: '7px 10px', border: '1.5px solid ' + bColor, textAlign: 'left' }}>Module Name</th><th style={{ padding: '7px 10px', border: '1.5px solid ' + bColor }}>Category</th><th style={{ padding: '7px 10px', border: '1.5px solid ' + bColor }}>Status</th><th style={{ padding: '7px 10px', border: '1.5px solid ' + bColor }}>Exam Date &amp; Venue</th></tr></thead>
+                <tbody>{papers.map(p => <tr key={p.id || p.module_code}><td style={{ padding: '7px 10px', border: '1.5px solid ' + bColor, fontWeight: '600' }}>{p.module_code ? `${p.module_code} - ` : ''}{p.module_name}</td><td style={{ padding: '7px 10px', border: '1.5px solid ' + bColor, textAlign: 'center' }}>{p.category || 'Core'}</td><td style={{ padding: '7px 10px', border: '1.5px solid ' + bColor, textAlign: 'center', fontWeight: '600', color: p.paper_type === 'RETAKE' ? '#b91c1c' : '#111827' }}>{p.paper_type === 'RETAKE' ? 'Retake' : 'Normal Progress'}</td><td style={{ padding: '7px 10px', border: '1.5px solid ' + bColor, textAlign: 'center', fontWeight: '600' }}>{String(p.exam_date || '').split('T')[0]} {p.exam_time ? `(${p.exam_time})` : ''} {p.venue ? `| ${p.venue}` : ''}</td></tr>)}</tbody>
+              </table>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '18px' }}>
+                <div style={{ flex: 1 }}><div style={{ textAlign: 'center', fontWeight: '900', fontSize: '14px', marginBottom: '6px', color: bColor }}>EXAMINATION GUIDELINES</div><div style={{ fontSize: '12.5px', lineHeight: '1.55' }}>{(theme.guidelines || DEFAULT_GUIDELINES).map((g, i) => <div key={i}>{g}</div>)}</div></div>
+                <div style={{ textAlign: 'center', flexShrink: 0, width: '132px', padding: '7px', background: '#ffffff', border: '2px solid ' + bColor, borderRadius: '4px' }}><QRCodeCanvas value={s.reg_no} size={240} marginSize={2} level="M" style={{ width: '114px', height: '114px', display: 'block', margin: '0 auto' }} /><div style={{ fontSize: '9.5px', fontWeight: '800', marginTop: '4px' }}>{s.reg_no}</div><div style={{ fontSize: '8px', color: '#15803d', fontWeight: '700' }}>SCAN TO VERIFY</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
