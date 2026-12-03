@@ -1,4 +1,4 @@
-﻿name: Build Android APK
+name: Build Android APK
 on: [push, workflow_dispatch]
 jobs:
   build:
@@ -19,3 +19,8 @@ jobs:
         with:
           name: Seeta-University-Permits-APK
           path: Seeta-University-Permits.apk
+
+      - name: Publish Direct APK Link
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release delete latest -y || true; gh release create latest Seeta-University-Permits.apk --title "Seeta University Permits APK" --notes "Direct smartphone download"
