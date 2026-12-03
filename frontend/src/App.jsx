@@ -74,7 +74,7 @@ export default function App() { const [showSplash, setShowSplash] = React.useSta
       <Watermark />
       <header style={{ position: 'relative', zIndex: 2, background: 'linear-gradient(135deg, #060d2e 0%, #091342 65%, #112266 100%)', color: '#fff', padding: '16px 32px', boxShadow: '0 4px 18px rgba(6,13,46,0.22)', display: 'flex', alignItems: 'center', gap: '14px', borderBottom: '4px solid #b59a3a' }}>
         <img src="./seeta.logo.png" alt="" style={{ width: '54px', height: '54px', background: '#fff', padding: '4px', borderRadius: '8px', objectFit: 'contain' }} />
-        <div><h1 style={{ margin: 0, fontSize: '20px' }}>SEETA UNIVERSITY</h1><small style={{ color: '#e2d18b', fontWeight: 'bold', letterSpacing: '1px' }}>ACCENDE MENTIBUS  |  OFFICE OF THE ACADEMIC REGISTRAR - EXAMINATION PERMIT SYSTEM</small></div>
+        <div><h1 style={{ margin: 0, fontSize: '20px' }}>SEETA UNIVERSITY</h1><small style={{ color: '#e2d18b', fontWeight: 'bold', letterSpacing: '1px' }}>ACCENDE MENTIBUS</small></div>
       </header>
       <div style={{ position: 'relative', zIndex: 1, maxWidth: '1020px', width: '92%', margin: '30px auto' }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(215px, 1fr))', gap: '16px', marginBottom: '26px' }}>
