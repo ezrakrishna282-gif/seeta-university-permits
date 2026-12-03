@@ -66,7 +66,7 @@ export default function App() { const [showSplash, setShowSplash] = React.useSta
   const labels = {
     STUDENT: { u: 'Student Full Names (e.g. NABUKEERA JUSTINE)', p: 'Password (Registration Number)', v: 'Registration Number or Email' },
     ADMIN: { u: 'Admin Username (ADMIN)', p: 'Admin Password', v: 'Recovery PIN' },
-    INVIGILATOR: { u: 'Invigilator Username (INVIGILATOR)', p: 'Invigilator Password', v: 'Recovery PIN' }
+    INVIGILATOR: { u: 'Username (INVIGILATOR)', p: 'Password (invigilator@SU)', v: 'Recovery PIN' }
   };
 
   return (
