@@ -32,28 +32,33 @@ export default function InvigilatorPortal({ token, name }) {
     loadSummary(); apiRequest('/api/public/catalog', { token }).then(setCatalog).catch(() => {});
   };
 
+  const scanImageFile = async (e) => { const file = e.target.files?.[0]; if (!file) return; setCameraError(''); try { const qr = new Html5Qrcode('qr-file-reader'); const decoded = await qr.scanFile(file, true); setQrToken(decoded); await verifyCode(decoded); } catch (err) { setCameraError('Could not read QR code from photo. Ensure QR code is clear and well-lit.'); } e.target.value = ''; };
   const startPhoneCamera = async () => {
     setCameraError('');
     try {
+      if (scannerRef.current) { await scannerRef.current.stop().catch(() => {}); scannerRef.current = null; }
+      setCameraActive(true);
+      await new Promise(r => setTimeout(r, 150));
       const html5QrCode = new Html5Qrcode('qr-camera-box');
       scannerRef.current = html5QrCode;
-      setCameraActive(true);
-      await html5QrCode.start(
-        { facingMode: 'environment' },
-        { fps: 10, qrbox: { width: 220, height: 220 } },
-        (decodedText) => {
-          if (decodedText !== lastScanRef.current) {
-            lastScanRef.current = decodedText;
-            setQrToken(decodedText);
-            verifyCode(decodedText);
-            setTimeout(() => { lastScanRef.current = ''; }, 4000);
-          }
-        },
-        () => {}
-      );
-    } catch {
+      let camConfig = { facingMode: 'environment' };
+      try { const cams = await Html5Qrcode.getCameras(); if (cams && cams.length) { const back = cams.find(c => /back|rear|environment/i.test(c.label)); camConfig = back ? back.id : cams[cams.length - 1].id; } } catch {}
+      const onDecode = (decodedText) => {
+        if (decodedText && decodedText !== lastScanRef.current) {
+          lastScanRef.current = decodedText;
+          setQrToken(decodedText);
+          verifyCode(decodedText);
+          setTimeout(() => { lastScanRef.current = ''; }, 3500);
+        }
+      };
+      try {
+        await html5QrCode.start(camConfig, { fps: 12, qrbox: { width: 230, height: 230 } }, onDecode, () => {});
+      } catch {
+        await html5QrCode.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 220, height: 220 } }, onDecode, () => {});
+      }
+    } catch (err) {
       setCameraActive(false);
-      setCameraError('Camera access blocked. Allow camera permission in browser settings.');
+      setCameraError('Live camera blocked (' + (err?.message || 'Permission denied') + '). Enable Camera permission in Android App Settings or use Scan QR Photo below.');
     }
   };
 
