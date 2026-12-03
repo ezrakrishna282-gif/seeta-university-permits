@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { apiRequest, apiUrl, assetUrl } from '../api';
 
@@ -87,3 +87,4 @@ const downloadPermitFile = async (student, papers, theme) => {
     const a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = fileName; a.click();
   }
 };
+
