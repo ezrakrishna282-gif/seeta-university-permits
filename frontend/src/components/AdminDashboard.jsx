@@ -9,7 +9,7 @@ export default function AdminDashboard({ token }) {
   const [showReg, setShowReg] = useState(false);
   const [showTheme, setShowTheme] = useState(false);
   const [confirmEdit, setConfirmEdit] = useState(false);
-  const [student, setStudent] = useState({ reg_no: '', full_name: '', faculty_name: '', programme: 'BSc. Software Engineering', total_fees: 1850000, amount_paid: 1850000, photo_url: '', trimester: 'Trimester I', year_of_study: 'Year 1', quick_module_code: '', quick_module_name: '', quick_lecturer: '', quick_invigilator: '', quick_venue: 'MAIN HALL A' });
+  const [batchStudents, setBatchStudents] = useState([{ reg_no: '', full_name: '', amount_paid: 1850000, photo_url: '', _prev: '' }]); const [student, setStudent] = useState({ reg_no: '', full_name: '', faculty_name: '', programme: 'BSc. Software Engineering', total_fees: 1850000, amount_paid: 1850000, photo_url: '', trimester: 'Trimester I', year_of_study: 'Year 1', quick_module_code: '', quick_module_name: '', quick_lecturer: '', quick_invigilator: '', quick_venue: 'MAIN HALL A' });
   const [faculty, setFaculty] = useState({ faculty_name: '', dean_name: '' });
   const [lecturer, setLecturer] = useState({ lecturer_name: '', faculty_name: '', courses_assigned: '' });
   const [invigForm, setInvigForm] = useState({ full_name: '', username: '', password: '', security_pin: '8888' });
@@ -51,7 +51,26 @@ export default function AdminDashboard({ token }) {
     const provider = prompt('Channel (SCHOOLPAY / MTN MOMO / BANK):', 'SCHOOLPAY') || 'SCHOOLPAY';
     try { const r = await apiRequest('/api/finance/payment-webhook', { token, method: 'POST', body: JSON.stringify({ reg_no, amount, provider }) }); setMsg(r.message); load(); } catch (e) { setMsg(e.message); }
   };
-  const saveBulkModules = async (e) => { e.preventDefault(); const valid = bulkMods.filter(m => m.module_code && m.module_name); if (!valid.length) return; for (const row of valid) { await apiRequest('/api/admin/modules', { token, method: 'POST', body: JSON.stringify({ faculty_name: module.faculty_name, course_name: module.course_name, ...row }) }); } setMsg(valid.length + ' module(s) saved and added to dropdowns.'); setBulkMods([{ module_code: '', module_name: '', lecturer_name: '', invigilator_name: '', exam_date: '', exam_time: '09:00 AM - 12:00 PM', venue: 'MAIN HALL A' }]); load(); }; const exportCsv = () => {
+  const saveBulkModules = async (e) => { e.preventDefault(); const valid = bulkMods.filter(m => m.module_code && m.module_name); if (!valid.length) return; for (const row of valid) { await apiRequest('/api/admin/modules', { token, method: 'POST', body: JSON.stringify({ faculty_name: module.faculty_name, course_name: module.course_name, ...row }) }); } setMsg(valid.length + ' module(s) saved and added to dropdowns.'); setBulkMods([{ module_code: '', module_name: '', lecturer_name: '', invigilator_name: '', exam_date: '', exam_time: '09:00 AM - 12:00 PM', venue: 'MAIN HALL A' }]); load(); }; const saveBatchStudents = async (e) => {
+  e.preventDefault();
+  const valid = batchStudents.filter(r => r.reg_no && r.full_name);
+  if (!valid.length) return;
+  for (const row of valid) {
+    await apiRequest('/api/admin/students', { token, method: 'POST', body: JSON.stringify({ ...student, reg_no: row.reg_no, full_name: row.full_name, amount_paid: row.amount_paid, photo_url: row.photo_url }) });
+  }
+  setMsg(valid.length + ' candidate(s) registered and permits issued.');
+  setBatchStudents([{ reg_no: '', full_name: '', amount_paid: 1850000, photo_url: '', _prev: '' }]);
+  setShowReg(false);
+  load();
+};
+const uploadRowPhoto = async (e, idx) => {
+  const f = e.target.files?.[0]; if (!f) return;
+  const prev = URL.createObjectURL(f);
+  setBatchStudents(bs => bs.map((r, j) => j === idx ? { ...r, _prev: prev } : r));
+  const fd = new FormData(); fd.append('photo', f);
+  try { const res = await fetch('/api/admin/upload-photo', { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: fd }); const d = await res.json(); if (d.photoUrl) setBatchStudents(bs => bs.map((r, j) => j === idx ? { ...r, photo_url: d.photoUrl, _prev: prev } : r)); } catch {}
+};
+const exportCsv = () => {
     const rows = [['Reg No', 'Name', 'Faculty', 'Course', 'Billed', 'Paid', 'Status'].join(','), ...registry.students.map(s => [s.reg_no, JSON.stringify(s.full_name || ''), JSON.stringify(s.faculty_name || ''), JSON.stringify(s.programme || ''), s.total_fees, s.amount_paid, s.permit_status].join(','))];
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' })); a.download = 'Seeta-Senate-Report.csv'; a.click();
   };
@@ -115,39 +134,45 @@ export default function AdminDashboard({ token }) {
             </div>
           </div>
           {showReg && (
-            <form onSubmit={async e => { e.preventDefault(); if (await post('/api/admin/students', student)) { setShowReg(false); setStudent({ ...student, reg_no: '', full_name: '', photo_url: '', _prev: '' }); } }} style={{ ...card, borderTop: '4px solid #091342' }}>
-              <div style={{ display: 'flex', gap: '14px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '12px', padding: '12px', background: '#f8fafc', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
-                <div style={{ width: '120px', textAlign: 'center' }}>
-                  <div style={{ width: '110px', height: '124px', margin: '0 auto 6px', borderRadius: '6px', border: '2px solid #091342', background: '#fff', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    {(student._prev || student.photo_url) ? <img src={student._prev || assetUrl(student.photo_url)} alt="Photo" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <span style={{ fontSize: '10px', color: '#64748b', fontWeight: '700' }}>PHOTO</span>}
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
-                    <label style={{ padding: '4px', background: '#091342', color: '#fff', borderRadius: '4px', fontSize: '10px', fontWeight: '700', cursor: 'pointer' }}>File<input type="file" accept="image/*" onChange={e => uploadPhoto(e, setStudent, student)} style={{ display: 'none' }} /></label>
-                    <label style={{ padding: '4px', background: '#0f766e', color: '#fff', borderRadius: '4px', fontSize: '10px', fontWeight: '700', cursor: 'pointer' }}>Cam<input type="file" accept="image/*" capture="user" onChange={e => uploadPhoto(e, setStudent, student)} style={{ display: 'none' }} /></label>
-                  </div>
+            <form onSubmit={saveBatchStudents} style={{ ...card, borderTop: '4px solid #091342', display: 'grid', gap: '12px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', borderBottom: '1px solid #e2e8f0', paddingBottom: '8px' }}>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '15px', color: '#091342' }}>Batch Candidate Registration ({batchStudents.length} Student{batchStudents.length > 1 ? 's' : ''})</h3>
+                  <small style={{ color: '#64748b' }}>Set shared Faculty, Programme &amp; Exam Paper once, then add multiple student rows below.</small>
                 </div>
-                <div style={{ flex: 1, minWidth: '210px', fontSize: '13px', lineHeight: '1.6' }}>
-                  <div style={{ fontSize: '11px', fontWeight: '800', color: '#091342' }}>CANDIDATE CONFIRMATION PREVIEW</div>
-                  <div><b>Name:</b> {student.full_name || '-'} | <b>Reg:</b> {student.reg_no || '-'}</div>
-                  <div><b>Course:</b> {student.programme} ({student.faculty_name || 'Select Faculty'})</div>
-                  <div><b>Paid:</b> UGX {Number(student.amount_paid || 0).toLocaleString()} / {Number(student.total_fees || 0).toLocaleString()}</div>
-                  <div><b>Paper:</b> {student.quick_module_code || '-'} {student.quick_module_name}</div>
+                <div style={{ display: 'flex', gap: '6px' }}>
+                  <button type="button" onClick={() => setBatchStudents([...batchStudents, { reg_no: '', full_name: '', amount_paid: student.total_fees || 1850000, photo_url: '', _prev: '' }])} style={{ background: '#0f766e', color: '#fff', border: 0, padding: '6px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', minHeight: '32px' }}>+ Add Student Row</button>
+                  <button type="button" onClick={() => setShowReg(false)} style={{ background: '#f1f5f9', border: 0, padding: '6px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', minHeight: '32px' }}>Close</button>
                 </div>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(185px,1fr))', gap: '10px' }}>
-                <div><label style={lbl}>Reg No *</label><input style={inp} value={student.reg_no} onChange={e => setStudent({ ...student, reg_no: e.target.value.toUpperCase() })} required /></div>
-                <div><label style={lbl}>Full Name *</label><input style={inp} value={student.full_name} onChange={e => setStudent({ ...student, full_name: e.target.value.toUpperCase() })} required /></div>
-                <div><label style={lbl}>Faculty *</label><input style={inp} list="dl-fac" value={student.faculty_name} onChange={e => setStudent({ ...student, faculty_name: e.target.value })} required /></div>
-                <div><label style={lbl}>Programme *</label><input style={inp} list="dl-crs" value={student.programme} onChange={e => setStudent({ ...student, programme: e.target.value })} required /></div>
-                <div><label style={lbl}>Billed (UGX)</label><input style={inp} type="number" value={student.total_fees} onChange={e => setStudent({ ...student, total_fees: e.target.value })} /></div>
-                <div><label style={lbl}>Paid (UGX)</label><input style={inp} type="number" value={student.amount_paid} onChange={e => setStudent({ ...student, amount_paid: e.target.value })} /></div>
-                <div><label style={lbl}>Module Code</label><input style={inp} list="dl-mc" value={student.quick_module_code} onChange={e => { const v = e.target.value.toUpperCase(); const m = allMods.find(x => x.module_code === v); setStudent({ ...student, quick_module_code: v, quick_module_name: m?.module_name || student.quick_module_name, quick_lecturer: m?.lecturer_name || student.quick_lecturer, quick_invigilator: m?.invigilator_name || student.quick_invigilator, quick_venue: m?.venue || student.quick_venue }); }} /></div>
-                <div><label style={lbl}>Module Name</label><input style={inp} list="dl-mn" value={student.quick_module_name} onChange={e => setStudent({ ...student, quick_module_name: e.target.value })} /></div>
-                <div><label style={lbl}>Lecturer</label><input style={inp} list="dl-lec" value={student.quick_lecturer} onChange={e => setStudent({ ...student, quick_lecturer: e.target.value })} /></div>
-                <div><label style={lbl}>Invigilator</label><input style={inp} list="dl-inv" value={student.quick_invigilator} onChange={e => setStudent({ ...student, quick_invigilator: e.target.value })} /></div>
-                <div><label style={lbl}>Exam Room</label><input style={inp} list="dl-ven" value={student.quick_venue} onChange={e => setStudent({ ...student, quick_venue: e.target.value.toUpperCase() })} /></div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(175px,1fr))', gap: '8px', background: '#f8fafc', padding: '10px', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
+                <div><label style={lbl}>Shared Faculty *</label><input style={inp} list="dl-fac" placeholder="Faculty" value={student.faculty_name} onChange={e => setStudent({ ...student, faculty_name: e.target.value })} required /></div>
+                <div><label style={lbl}>Shared Programme *</label><input style={inp} list="dl-crs" placeholder="Course" value={student.programme} onChange={e => setStudent({ ...student, programme: e.target.value })} required /></div>
+                <div><label style={lbl}>Tuition Billed (UGX)</label><input style={inp} type="number" value={student.total_fees} onChange={e => setStudent({ ...student, total_fees: e.target.value })} /></div>
+                <div><label style={lbl}>Module Code</label><input style={inp} list="dl-mc" placeholder="Select/Type" value={student.quick_module_code} onChange={e => { const v = e.target.value.toUpperCase(); const m = allMods.find(x => x.module_code === v); setStudent({ ...student, quick_module_code: v, quick_module_name: m?.module_name || student.quick_module_name, quick_lecturer: m?.lecturer_name || student.quick_lecturer, quick_invigilator: m?.invigilator_name || student.quick_invigilator, quick_venue: m?.venue || student.quick_venue }); }} /></div>
+                <div><label style={lbl}>Module Name</label><input style={inp} list="dl-mn" placeholder="Select/Type" value={student.quick_module_name} onChange={e => setStudent({ ...student, quick_module_name: e.target.value })} /></div>
+                <div><label style={lbl}>Lecturer</label><input style={inp} list="dl-lec" placeholder="Select/Type" value={student.quick_lecturer} onChange={e => setStudent({ ...student, quick_lecturer: e.target.value })} /></div>
+                <div><label style={lbl}>Invigilator</label><input style={inp} list="dl-inv" placeholder="Select/Type" value={student.quick_invigilator} onChange={e => setStudent({ ...student, quick_invigilator: e.target.value })} /></div>
+                <div><label style={lbl}>Exam Room</label><input style={inp} list="dl-ven" placeholder="MAIN HALL A" value={student.quick_venue} onChange={e => setStudent({ ...student, quick_venue: e.target.value.toUpperCase() })} /></div>
               </div>
-              <button type="submit" style={{ marginTop: '12px', width: '100%', padding: '10px', background: '#091342', color: '#fff', border: 0, borderRadius: '6px', fontWeight: '700' }}>Confirm &amp; Issue Permit</button>
+
+              {batchStudents.map((bs, idx) => (
+                <div key={idx} style={{ display: 'grid', gridTemplateColumns: '46px repeat(auto-fit,minmax(165px,1fr))', gap: '8px', padding: '8px', background: '#fff', borderRadius: '6px', border: '1px solid #cbd5e1', alignItems: 'center' }}>
+                  <div style={{ width: '42px', height: '48px', borderRadius: '5px', border: '1.5px solid #091342', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f1f5f9', fontSize: '9px', fontWeight: '700' }}>
+                    {(bs._prev || bs.photo_url) ? <img src={bs._prev || assetUrl(bs.photo_url)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : '#' + (idx + 1)}
+                  </div>
+                  <input style={inp} placeholder="Reg No (e.g. 26/08/BSE/U/0051) *" value={bs.reg_no} onChange={e => { const cp = [...batchStudents]; cp[idx] = { ...bs, reg_no: e.target.value.toUpperCase() }; setBatchStudents(cp); }} required />
+                  <input style={inp} placeholder="Candidate Full Name *" value={bs.full_name} onChange={e => { const cp = [...batchStudents]; cp[idx] = { ...bs, full_name: e.target.value.toUpperCase() }; setBatchStudents(cp); }} required />
+                  <input style={inp} type="number" placeholder="Amount Paid (UGX)" value={bs.amount_paid} onChange={e => { const cp = [...batchStudents]; cp[idx] = { ...bs, amount_paid: e.target.value }; setBatchStudents(cp); }} />
+                  <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
+                    <label style={{ flex: 1, textAlign: 'center', padding: '7px 6px', background: '#091342', color: '#fff', borderRadius: '6px', fontSize: '11px', fontWeight: '700', cursor: 'pointer' }}>Upload Photo<input type="file" accept="image/*" onChange={e => uploadRowPhoto(e, idx)} style={{ display: 'none' }} /></label>
+                    {batchStudents.length > 1 && <button type="button" onClick={() => setBatchStudents(batchStudents.filter((_, j) => j !== idx))} style={{ background: '#fee2e2', color: '#991b1b', border: 0, borderRadius: '6px', padding: '0 9px', fontWeight: '700', minHeight: '34px' }}>x</button>}
+                  </div>
+                </div>
+              ))}
+
+              <button type="submit" style={{ width: '100%', padding: '11px', background: '#091342', color: '#fff', border: 0, borderRadius: '6px', fontWeight: '700', fontSize: '14px' }}>Confirm &amp; Issue All {batchStudents.length} Permit{batchStudents.length > 1 ? 's' : ''}</button>
             </form>
           )}
           <div style={card}>
