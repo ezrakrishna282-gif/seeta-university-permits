@@ -1,1 +1,10 @@
-{"appId":"ug.ac.seeta.permits","appName":"Seeta University Permits","webDir":"cap-web","server":{"url":"https://seeta-university-permits.onrender.com","cleartext":true}}
+﻿{
+  "appId": "ug.ac.seeta.permits",
+  "appName": "Seeta University Permits",
+  "webDir": "dist",
+  "server": {
+    "url": "https://onrender.com",
+    "cleartext": true,
+    "androidScheme": "https"
+  }
+}
