@@ -109,7 +109,7 @@ export default function StudentPortal({ regNo, token }) {
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
           <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '6px', border: '1px solid #e2e8f0' }}><small>TOTAL TUITION</small><h3 style={{ margin: '4px 0 0', color: '#091342' }}>UGX {billed.toLocaleString()}</h3></div>
-          <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '6px', border: '1px solid #e2e8f0' }}><small>AMOUNT PAID</small><h3 style={{ margin: '4px 0 0', color: '#15803d' }}>UGX {paid.toLocaleString()}</h3></div>
+          <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '6px', border: '1px solid #e2e8f0' }}><small>AMOUNT PAID ({billed > 0 ? Math.round((paid / billed) * 100) : 100}% • Min {s.policy?.minPercent ?? 60}%)</small><h3 style={{ margin: '4px 0 0', color: '#15803d' }}>UGX {paid.toLocaleString()}</h3></div>
           <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '6px', border: '1px solid #e2e8f0' }}><small>BALANCE</small><h3 style={{ margin: '4px 0 0', color: balance > 0 ? '#dc2626' : '#091342' }}>UGX {balance.toLocaleString()}</h3></div>
         </div>
       </div>
