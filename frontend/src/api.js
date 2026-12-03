@@ -40,7 +40,7 @@ function offlineFallback(path, options) {
     if (path.includes('/api/reports/summary')) { const sts = c['/api/admin/registry']?.students || []; return { totalStudents: sts.length, eligible: sts.filter(s => s.permit_status === 1).length, overrides: sts.filter(s => s.permit_status === 2).length, suspended: sts.filter(s => s.permit_status === 0).length, logs: [] }; }
   } else {
     queueMutation({ path, method, body: typeof options.body === 'string' ? options.body : '{}' });
-    return { message: 'Saved offline — will auto-sync when internet reconnects.' };
+    return { message: 'Saved offline â€” will auto-sync when internet reconnects.' };
   }
   throw new Error('Offline and no cached data yet for ' + path);
 }
@@ -50,7 +50,7 @@ export async function apiRequest(path, { token, ...options } = {}) {
   if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   const method = (options.method || 'GET').toUpperCase();
   try {
-    const response = await fetch(apiUrl(path), { ...options, headers });
+    const ctrl = new AbortController(); const tid = setTimeout(() => ctrl.abort(), 3500); const response = await fetch(apiUrl(path), { ...options, headers, signal: ctrl.signal }).finally(() => clearTimeout(tid));
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.error || `Server returned ${response.status}.`);
     if (method === 'GET') writeCache(path, payload);
@@ -59,7 +59,7 @@ export async function apiRequest(path, { token, ...options } = {}) {
     if (token && !String(token).startsWith('offline-')) flushOfflineQueue(token);
     return payload;
   } catch (err) {
-    if (!navigator.onLine || err instanceof TypeError || /Failed to fetch|NetworkError|Load failed/i.test(err.message)) {
+    if (!navigator.onLine || err.name === 'AbortError' || err instanceof TypeError || /Failed to fetch|NetworkError|Load failed|abort/i.test(err.message)) {
       return offlineFallback(path, options);
     }
     throw err;
