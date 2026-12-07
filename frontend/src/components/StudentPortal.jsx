@@ -101,7 +101,7 @@ const formatPermitQrText = (st, papersList = []) => {
     'SEETA UNIVERSITY - OFFICIAL EXAM PERMIT',
     'STATUS: ' + status,
     'NAME: ' + (st.full_name || ''),
-    'REG NO: ' + (st.reg_no || '') + ' | GENDER: ' + (st.gender || 'M / F'),
+    'REG NO: ' + (st.reg_no || '') + ' | GENDER: ' + ((st.gender && st.gender !== 'M / F' ? st.gender : 'Male')),
     'FACULTY: ' + (st.faculty_name || ''),
     'PROGRAMME: ' + (st.programme || ''),
     '--- MODULES TO BE DONE (' + arr.length + ') ---',
@@ -163,13 +163,13 @@ export default function StudentPortal({ regNo, token }) {
                 <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1.3fr 0.6fr', gap: '8px 16px', fontSize: '14px' }}>
                   <div><strong>Full Name:</strong> {s.full_name}</div>
                   <div><strong>REG Number:</strong> {s.reg_no}</div>
-                  <div><strong>Gender:</strong> {s.gender || 'M / F'}</div>
+                  <div><strong>Gender:</strong> {(s.gender && s.gender !== 'M / F' ? s.gender : 'Male')}</div>
                 </div>
               </div>
               <div style={{ textAlign: 'center', fontWeight: '900', fontSize: '14.5px', marginBottom: '6px', color: bColor }}>REGISTERED MODULES</div>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', background: 'rgba(255,255,255,0.55)', marginBottom: '14px' }}>
                 <thead><tr style={{ background: 'rgba(0,0,0,0.04)' }}><th style={{ padding: '7px 10px', border: '1.5px solid ' + bColor, textAlign: 'left' }}>Module Code &amp; Name</th><th style={{ padding: '7px 10px', border: '1.5px solid ' + bColor }}>Lecturer</th><th style={{ padding: '7px 10px', border: '1.5px solid ' + bColor }}>Invigilator</th><th style={{ padding: '7px 10px', border: '1.5px solid ' + bColor }}>Status</th><th style={{ padding: '7px 10px', border: '1.5px solid ' + bColor }}>Date, Time &amp; Room</th></tr></thead>
-                <tbody>{papers.length === 0 ? <tr><td colSpan={5} style={{ padding: '10px', border: '1.5px solid ' + bColor, textAlign: 'center', fontStyle: 'italic' }}>No modules assigned yet.</td></tr> : papers.map(p => <tr key={p.id || p.module_code}><td style={{ padding: '7px 10px', border: '1.5px solid ' + bColor, fontWeight: '600' }}>{p.module_code ? `${p.module_code} - ` : ''}{p.module_name}</td><td style={{ padding: '7px 10px', border: '1.5px solid ' + bColor, textAlign: 'center' }}>{p.lecturer_name || 'Assigned'}</td><td style={{ padding: '7px 10px', border: '1.5px solid ' + bColor, textAlign: 'center' }}>{p.invigilator_name || 'Assigned'}</td><td style={{ padding: '7px 10px', border: '1.5px solid ' + bColor, textAlign: 'center', fontWeight: '600', color: p.is_expired ? '#dc2626' : p.paper_type === 'RETAKE' ? '#b91c1c' : '#111827' }}>{p.is_expired ? 'OUT OF SERVICE' : p.paper_type === 'RETAKE' ? 'Retake' : 'Normal Progress'}</td><td style={{ padding: '7px 10px', border: '1.5px solid ' + bColor, textAlign: 'center', fontWeight: '600' }}>{String(p.exam_date || '').split('T')[0]} {p.exam_time ? `(${p.exam_time})` : ''} {p.venue ? `| ${p.venue}` : ''}</td></tr>)}</tbody>
+                <tbody>{papers.length === 0 ? <tr><td colSpan={5} style={{ padding: '10px', border: '1.5px solid ' + bColor, textAlign: 'center', fontStyle: 'italic' }}>No modules assigned yet.</td></tr> : papers.map((p, idx) => <tr key={p.id || idx}><td style={{ padding: '7px 10px', border: '1.5px solid ' + bColor, fontWeight: '600' }}>{p.module_code ? `${p.module_code} - ` : ''}{p.module_name}</td><td style={{ padding: '7px 10px', border: '1.5px solid ' + bColor, textAlign: 'center' }}>{p.lecturer_name || 'Assigned'}</td><td style={{ padding: '7px 10px', border: '1.5px solid ' + bColor, textAlign: 'center' }}>{p.invigilator_name || 'Assigned'}</td><td style={{ padding: '7px 10px', border: '1.5px solid ' + bColor, textAlign: 'center', fontWeight: '600', color: p.is_expired ? '#dc2626' : p.paper_type === 'RETAKE' ? '#b91c1c' : '#111827' }}>{p.is_expired ? 'OUT OF SERVICE' : p.paper_type === 'RETAKE' ? 'Retake' : 'Normal Progress'}</td><td style={{ padding: '7px 10px', border: '1.5px solid ' + bColor, textAlign: 'center', fontWeight: '600' }}>{String(p.exam_date || '').split('T')[0]} {p.exam_time ? `(${p.exam_time})` : ''} {p.venue ? `| ${p.venue}` : ''}</td></tr>)}</tbody>
               </table>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '18px' }}>
                 <div style={{ flex: 1 }}><div style={{ textAlign: 'center', fontWeight: '900', fontSize: '14px', marginBottom: '6px', color: bColor }}>EXAMINATION GUIDELINES</div><div style={{ fontSize: '12.5px', lineHeight: '1.55' }}>{(theme.guidelines || DEFAULT_GUIDELINES).map((g, i) => <div key={i}>{g}</div>)}</div></div>
