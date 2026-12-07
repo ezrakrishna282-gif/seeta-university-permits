@@ -53,7 +53,7 @@ export default function AdminDashboard({ token }) {
   const allMods = [...new Map([...registry.modules, ...registry.papers].filter(m => m.module_code).map(m => [m.module_code, m])).values()];
 
   const load = () => {
-    apiRequest('/api/admin/registry', { token }).then(d => { if (d) setRegistry(p => ({ ...p, ...d })); }).catch(e => setMsg(e.message));
+    apiRequest('/api/admin/registry?_t=' + Date.now(), { token }).then(d => { if (d) setRegistry(p => ({ ...p, ...d })); }).catch(e => setMsg(e.message));
     apiRequest('/api/reports/summary', { token }).then(d => { if (Array.isArray(d?.logs)) setLiveAudit(d.logs); }).catch(() => {});
   };
   useEffect(() => { load(); apiRequest('/api/policy').then(d => { if (d?.minPercent >= 0) setFeePolicy(d); }).catch(() => {}); }, [token]);
@@ -105,14 +105,45 @@ const saveBulkModules = async (e) => {
 const saveBatchStudents = async (e) => {
   e.preventDefault();
   const valid = batchStudents.filter(r => r.reg_no && r.full_name);
-  if (!valid.length) return;
-  for (const row of valid) {
-    await apiRequest('/api/admin/students', { token, method: 'POST', body: JSON.stringify({ ...student, reg_no: row.reg_no, full_name: row.full_name, gender: row.gender || 'Male', amount_paid: row.amount_paid, photo_url: row.photo_url }) });
+  if (!valid.length) { setMsg('Enter at least one Reg No and Full Name.'); return; }
+  const papersToSend = batchPapers.filter(p => p.module_code && p.module_name);
+  try {
+    const newStudents = [];
+    const newPapers = [];
+    for (const row of valid) {
+      const cleanReg = String(row.reg_no).trim().toUpperCase();
+      const cleanName = String(row.full_name).trim().toUpperCase();
+      const resp = await apiRequest('/api/admin/students', {
+        token,
+        method: 'POST',
+        body: JSON.stringify({
+          ...student,
+          reg_no: cleanReg,
+          full_name: cleanName,
+          gender: row.gender || 'Male',
+          amount_paid: row.amount_paid,
+          photo_url: row.photo_url,
+          papers: papersToSend
+        })
+      });
+      if (resp?.student) newStudents.push(resp.student);
+      if (Array.isArray(resp?.papers)) newPapers.push(...resp.papers);
+    }
+    const savedRegs = new Set(newStudents.map(x => String(x.reg_no).toUpperCase()));
+    setRegistry(prev => ({
+      ...prev,
+      students: [...newStudents, ...(prev.students || []).filter(s => !savedRegs.has(String(s.reg_no).toUpperCase()))],
+      papers: [...newPapers, ...(prev.papers || []).filter(p => !savedRegs.has(String(p.reg_no).toUpperCase()))]
+    }));
+    setFacFilter(''); setStFilter('ALL'); setSearch('');
+    setMsg(valid.length + ' candidate(s) & ' + papersToSend.length + ' module(s) saved.');
+    setBatchStudents([{ reg_no: '', full_name: '', amount_paid: 1850000, gender: 'Male', photo_url: '', _prev: '' }]);
+    setBatchPapers([{ module_code: '', module_name: '', lecturer_name: '', invigilator_name: '', exam_date: '2026-12-15', exam_time: '09:00 AM - 12:00 PM', venue: 'MAIN HALL A' }]);
+    setShowReg(false);
+    load();
+  } catch (err) {
+    setMsg(err.message || 'Could not save candidate.');
   }
-  setMsg(valid.length + ' candidate(s) registered and permits issued.');
-  setBatchStudents([{ reg_no: '', full_name: '', amount_paid: 1850000, gender: 'Male', photo_url: '', _prev: '' }]);
-  setShowReg(false);
-  load();
 };
 const exportCsv = () => {
     const rows = [['Reg No', 'Name', 'Faculty', 'Course', 'Billed', 'Paid', 'Status'].join(','), ...registry.students.map(s => [s.reg_no, JSON.stringify(s.full_name || ''), JSON.stringify(s.faculty_name || ''), JSON.stringify(s.programme || ''), s.total_fees, s.amount_paid, s.permit_status].join(','))];

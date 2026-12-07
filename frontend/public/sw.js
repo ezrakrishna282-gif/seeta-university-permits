@@ -1,4 +1,4 @@
-const CACHE = 'seeta-permits-instant-202612072008';
+const CACHE = 'seeta-permits-atomic-202612072022';
 self.addEventListener('install', e => { self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

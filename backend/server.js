@@ -162,23 +162,37 @@ app.post('/api/admin/staff', async (req,res) => { const uname=(req.body.username
 app.post('/api/admin/modules', async (req,res) => { const m=req.body; await pool.query('INSERT INTO su_modules (faculty_name,course_name,module_code,module_name,lecturer_name,invigilator_name,exam_date,exam_time,venue) VALUES (?,?,?,?,?,?,?,?,?)',[m.faculty_name,m.course_name,String(m.module_code||'').toUpperCase(),m.module_name,m.lecturer_name,m.invigilator_name,m.exam_date,m.exam_time,m.venue]); res.json({message:'Module registered.'}); });
 
 app.post('/api/admin/students', async (req,res) => {
-  const s=req.body, regNo=String(s.reg_no||'').trim().toUpperCase(), total=Number(s.total_fees||1850000), paid=Number(s.amount_paid||0), cleared=(!s.has_hold && isFeeCleared(paid,total))?1:0;
-  if(!regNo||!s.full_name)return res.status(400).json({error:'Registration number and full name are required.'});
-  await pool.query('INSERT INTO su_students (reg_no,full_name,email,faculty_name,programme,fees_cleared,course_registered,has_hold,permit_status,total_fees,amount_paid,photo_url,trimester,year_of_study,course_duration,year_joined) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',[regNo,String(s.full_name).trim().toUpperCase(),s.email||'',s.faculty_name||'',s.programme||'BSc. Software Engineering',cleared,1,s.has_hold?1:0,cleared?1:0,total,paid,s.photo_url||'',s.trimester||'Trimester I',s.year_of_study||'Year 1',s.course_duration||'3 Years',s.year_joined||'2025']);
-  if(Array.isArray(s.selectedModuleIds))for(const id of s.selectedModuleIds){const [mods]=await pool.query('SELECT * FROM su_modules WHERE module_id=?',[id]); if(mods.length){const m=mods[0];await pool.query('INSERT INTO su_student_papers (reg_no,faculty_name,course_name,module_code,module_name,lecturer_name,invigilator_name,exam_date,exam_time,venue,paper_type) VALUES (?,?,?,?,?,?,?,?,?,?,?)',[regNo,m.faculty_name,m.course_name,m.module_code,m.module_name,m.lecturer_name,m.invigilator_name,m.exam_date,m.exam_time,m.venue,'NORMAL']);}}
-    if(s.quick_module_code && s.quick_module_name){
-    const qCode=String(s.quick_module_code).trim().toUpperCase(), qName=String(s.quick_module_name).trim();
-    await pool.query('INSERT INTO su_student_papers (reg_no,faculty_name,course_name,module_code,module_name,lecturer_name,invigilator_name,exam_date,exam_time,venue,paper_type) VALUES (?,?,?,?,?,?,?,?,?,?,?)',[regNo,s.faculty_name||'',s.programme||'',qCode,qName,s.quick_lecturer||'',s.quick_invigilator||'',s.quick_date||'2026-12-15',s.quick_time||'09:00 AM - 12:00 PM',s.quick_venue||'MAIN HALL A','NORMAL']);
-    const [exM]=await pool.query('SELECT module_id FROM su_modules WHERE UPPER(module_code)=?',[qCode]);
-    if(!exM.length){ await pool.query('INSERT INTO su_modules (faculty_name,course_name,module_code,module_name,lecturer_name,invigilator_name,exam_date,exam_time,venue) VALUES (?,?,?,?,?,?,?,?,?)',[s.faculty_name||'',s.programme||'',qCode,qName,s.quick_lecturer||'',s.quick_invigilator||'',s.quick_date||'2026-12-15',s.quick_time||'09:00 AM - 12:00 PM',s.quick_venue||'MAIN HALL A']); }
+  const s = req.body, regNo = String(s.reg_no || '').trim().toUpperCase();
+  if (!regNo || !s.full_name) return res.status(400).json({ error: 'Reg No and Full Name required.' });
+  try { await pool.query("ALTER TABLE su_students ADD COLUMN gender VARCHAR(20) DEFAULT 'Male'"); } catch {}
+  try { await pool.query("ALTER TABLE su_students ADD COLUMN academic_year VARCHAR(30) DEFAULT '2026/2027'"); } catch {}
+  try { await pool.query("ALTER TABLE su_students MODIFY COLUMN photo_url LONGTEXT"); } catch {}
+  const total = Number(s.total_fees || 1850000), paid = Number(s.amount_paid ?? total);
+  const cleared = !s.has_hold && isFeeCleared(paid, total);
+  const gVal = (s.gender && s.gender !== 'M / F') ? String(s.gender).trim() : 'Male';
+  const [exSt] = await pool.query('SELECT reg_no FROM su_students WHERE UPPER(reg_no)=?', [regNo]);
+  if (exSt.length) {
+    try {
+      await pool.query('UPDATE su_students SET full_name=?,email=?,faculty_name=?,programme=?,fees_cleared=?,has_hold=?,permit_status=?,total_fees=?,amount_paid=?,photo_url=COALESCE(NULLIF(?,""),photo_url),trimester=?,year_of_study=?,gender=? WHERE UPPER(reg_no)=?',[String(s.full_name).trim().toUpperCase(),s.email||'',s.faculty_name||'',s.programme||'BSc. Software Engineering',cleared?1:0,s.has_hold?1:0,cleared?1:0,total,paid,s.photo_url||'',s.trimester||'Trimester I',s.year_of_study||'Year 1',gVal,regNo]);
+    } catch {
+      await pool.query('UPDATE su_students SET full_name=?,email=?,faculty_name=?,programme=?,fees_cleared=?,has_hold=?,permit_status=?,total_fees=?,amount_paid=?,photo_url=COALESCE(NULLIF(?,""),photo_url),trimester=?,year_of_study=? WHERE UPPER(reg_no)=?',[String(s.full_name).trim().toUpperCase(),s.email||'',s.faculty_name||'',s.programme||'BSc. Software Engineering',cleared?1:0,s.has_hold?1:0,cleared?1:0,total,paid,s.photo_url||'',s.trimester||'Trimester I',s.year_of_study||'Year 1',regNo]);
+    }
+  } else {
+    try {
+      await pool.query('INSERT INTO su_students (reg_no,full_name,email,faculty_name,programme,fees_cleared,course_registered,has_hold,permit_status,total_fees,amount_paid,photo_url,trimester,year_of_study,course_duration,year_joined,gender) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',[regNo,String(s.full_name).trim().toUpperCase(),s.email||'',s.faculty_name||'',s.programme||'BSc. Software Engineering',cleared?1:0,1,s.has_hold?1:0,cleared?1:0,total,paid,s.photo_url||'',s.trimester||'Trimester I',s.year_of_study||'Year 1',s.course_duration||'3 Years',s.year_joined||'2026',gVal]);
+    } catch {
+      await pool.query('INSERT INTO su_students (reg_no,full_name,email,faculty_name,programme,fees_cleared,course_registered,has_hold,permit_status,total_fees,amount_paid,photo_url,trimester,year_of_study,course_duration,year_joined) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',[regNo,String(s.full_name).trim().toUpperCase(),s.email||'',s.faculty_name||'',s.programme||'BSc. Software Engineering',cleared?1:0,1,s.has_hold?1:0,cleared?1:0,total,paid,s.photo_url||'',s.trimester||'Trimester I',s.year_of_study||'Year 1',s.course_duration||'3 Years',s.year_joined||'2026']);
+    }
   }
-    if(s.quick_module_code && s.quick_module_name){
-    const qCode=String(s.quick_module_code).trim().toUpperCase(), qName=String(s.quick_module_name).trim();
-    await pool.query('INSERT INTO su_student_papers (reg_no,faculty_name,course_name,module_code,module_name,lecturer_name,invigilator_name,exam_date,exam_time,venue,paper_type) VALUES (?,?,?,?,?,?,?,?,?,?,?)',[regNo,s.faculty_name||'',s.programme||'',qCode,qName,s.quick_lecturer||'',s.quick_invigilator||'',s.quick_date||'2026-12-15',s.quick_time||'09:00 AM - 12:00 PM',s.quick_venue||'MAIN HALL A','NORMAL']);
-    const [exM]=await pool.query('SELECT module_id FROM su_modules WHERE UPPER(module_code)=?',[qCode]);
-    if(!exM.length){ await pool.query('INSERT INTO su_modules (faculty_name,course_name,module_code,module_name,lecturer_name,invigilator_name,exam_date,exam_time,venue) VALUES (?,?,?,?,?,?,?,?,?)',[s.faculty_name||'',s.programme||'',qCode,qName,s.quick_lecturer||'',s.quick_invigilator||'',s.quick_date||'2026-12-15',s.quick_time||'09:00 AM - 12:00 PM',s.quick_venue||'MAIN HALL A']); }
+  const papersToInsert = Array.isArray(s.papers) && s.papers.length
+    ? s.papers.filter(p => p.module_code && p.module_name)
+    : (s.quick_module_code && s.quick_module_name ? [{ module_code: s.quick_module_code, module_name: s.quick_module_name, lecturer_name: s.quick_lecturer, invigilator_name: s.quick_invigilator, exam_date: s.quick_date || '2026-12-15', exam_time: s.quick_time || '09:00 AM - 12:00 PM', venue: s.quick_venue || 'MAIN HALL A' }] : []);
+  for (const p of papersToInsert) {
+    await pool.query('INSERT INTO su_student_papers (reg_no,faculty_name,course_name,module_code,module_name,lecturer_name,invigilator_name,exam_date,exam_time,venue,paper_type) VALUES (?,?,?,?,?,?,?,?,?,?,?)',[regNo,s.faculty_name||'',s.programme||'',String(p.module_code||'').toUpperCase(),p.module_name,p.lecturer_name||'',p.invigilator_name||'',p.exam_date||'2026-12-15',p.exam_time||'09:00 AM - 12:00 PM',p.venue||'MAIN HALL A',p.paper_type||'NORMAL']);
   }
-  res.json({message:'Student registered and papers assigned.'});
+  const [savedStudent] = await pool.query('SELECT * FROM su_students WHERE UPPER(reg_no)=?', [regNo]);
+  const [savedPapers] = await pool.query('SELECT * FROM su_student_papers WHERE UPPER(reg_no)=? ORDER BY exam_date ASC, id ASC', [regNo]);
+  res.json({ message: 'Student registered and all modules assigned.', student: savedStudent[0], papers: savedPapers });
 });
 
 app.put('/api/admin/students/:regNo', async (req,res) => {
