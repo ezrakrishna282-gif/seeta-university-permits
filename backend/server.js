@@ -183,12 +183,20 @@ app.post('/api/admin/students', async (req,res) => {
 
 app.put('/api/admin/students/:regNo', async (req,res) => {
   const regNo=decodeURIComponent(req.params.regNo), s=req.body;
-  try { await pool.query("ALTER TABLE su_students ADD COLUMN gender VARCHAR(20) DEFAULT 'M / F'"); } catch {}
+  try { await pool.query("ALTER TABLE su_students ADD COLUMN gender VARCHAR(20) DEFAULT 'Male'"); } catch {}
   try { await pool.query("ALTER TABLE su_students ADD COLUMN academic_year VARCHAR(30) DEFAULT '2026/2027'"); } catch {}
+  try { await pool.query("ALTER TABLE su_students MODIFY COLUMN photo_url LONGTEXT"); } catch {}
   const total=Number(s.total_fees||1850000), paid=Number(s.amount_paid||0);
   const st = (s.permit_status===0 || s.permit_status===1 || s.permit_status===2) ? Number(s.permit_status) : ((!s.has_hold && isFeeCleared(paid,total)) ? 1 : 0);
-  await pool.query('UPDATE su_students SET full_name=?,email=?,faculty_name=?,programme=?,total_fees=?,amount_paid=?,photo_url=?,course_registered=?,has_hold=?,fees_cleared=?,permit_status=?,trimester=?,year_of_study=?,course_duration=?,year_joined=?,gender=?,academic_year=? WHERE reg_no=?',[String(s.full_name||'').toUpperCase(),s.email||'',s.faculty_name||'',s.programme||'',total,paid,s.photo_url||'',1,st===0?1:0,st>0?1:0,st,s.trimester||'Trimester I',s.year_of_study||'Year 1',s.course_duration||'3 Years',s.year_joined||'2026',s.gender||'M / F',s.academic_year||'2026/2027',regNo]);
+  const gVal = String(s.gender || 'Male').trim();
+  const ayVal = String(s.academic_year || '2026/2027').trim();
+  try {
+    await pool.query('UPDATE su_students SET full_name=?,email=?,faculty_name=?,programme=?,total_fees=?,amount_paid=?,photo_url=?,course_registered=?,has_hold=?,fees_cleared=?,permit_status=?,trimester=?,year_of_study=?,course_duration=?,year_joined=?,gender=?,academic_year=? WHERE reg_no=?',[String(s.full_name||'').toUpperCase(),s.email||'',s.faculty_name||'',s.programme||'',total,paid,s.photo_url||'',1,st===0?1:0,st>0?1:0,st,s.trimester||'Trimester I',s.year_of_study||'Year 1',s.course_duration||'3 Years',s.year_joined||'2026',gVal,ayVal,regNo]);
+  } catch (err) {
+    await pool.query('UPDATE su_students SET full_name=?,email=?,faculty_name=?,programme=?,total_fees=?,amount_paid=?,photo_url=?,course_registered=?,has_hold=?,fees_cleared=?,permit_status=?,trimester=?,year_of_study=?,course_duration=?,year_joined=? WHERE reg_no=?',[String(s.full_name||'').toUpperCase(),s.email||'',s.faculty_name||'',s.programme||'',total,paid,s.photo_url||'',1,st===0?1:0,st>0?1:0,st,s.trimester||'Trimester I',s.year_of_study||'Year 1',s.course_duration||'3 Years',s.year_joined||'2026',regNo]);
+  }
   res.json({message:'All student permit details updated.'});
+});
 });
 app.post('/api/admin/students/:regNo/payment', async (req,res) => { const regNo=decodeURIComponent(req.params.regNo), add=Number(req.body.amount||0); const [rows]=await pool.query('SELECT * FROM su_students WHERE reg_no=?',[regNo]); if(!rows.length)return res.status(404).json({error:'Student not found.'}); const s=rows[0], paid=Number(s.amount_paid||0)+add, cleared=paid>=Number(s.total_fees||0)?1:0; await pool.query('UPDATE su_students SET amount_paid=?,fees_cleared=?,permit_status=? WHERE reg_no=?',[paid,cleared,cleared&&s.has_hold!==1?1:0,regNo]); res.json({message:'Payment of UGX '+add.toLocaleString()+' recorded. New paid: UGX '+paid.toLocaleString()}); }); app.put('/api/admin/students/:regNo/action', async (req,res) => { const regNo=decodeURIComponent(req.params.regNo), {action,amount_paid}=req.body; const [rows]=await pool.query('SELECT * FROM su_students WHERE reg_no=?',[regNo]); if(!rows.length)return res.status(404).json({error:'Student not found.'}); const s=rows[0]; if(action==='SUSPEND')await pool.query('UPDATE su_students SET has_hold=1,permit_status=0 WHERE reg_no=?',[regNo]); if(action==='OVERRIDE')await pool.query('UPDATE su_students SET has_hold=0,permit_status=2 WHERE reg_no=?',[regNo]); if(action==='PAY'){const paid=Number(amount_paid),cleared=paid>=Number(s.total_fees)?1:0;await pool.query('UPDATE su_students SET amount_paid=?,fees_cleared=?,permit_status=? WHERE reg_no=?',[paid,cleared,cleared&&s.has_hold!==1?1:0,regNo]);} res.json({message:'Permit status updated.'}); });
 
