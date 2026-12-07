@@ -28,6 +28,7 @@ export default function AdminDashboard({ token }) {
   const [showReg, setShowReg] = useState(false);
   const [showTheme, setShowTheme] = useState(false);
   const [confirmEdit, setConfirmEdit] = useState(false);
+  const [batchPapers, setBatchPapers] = useState([{ module_code: '', module_name: '', lecturer_name: '', invigilator_name: '', exam_date: '2026-12-15', exam_time: '09:00 AM - 12:00 PM', venue: 'MAIN HALL A' }]);
   const [batchStudents, setBatchStudents] = useState([{ reg_no: '', full_name: '', amount_paid: 1850000, gender: 'Male', photo_url: '', _prev: '' }]); const [student, setStudent] = useState({ reg_no: '', full_name: '', faculty_name: '', programme: 'BSc. Software Engineering', total_fees: 1850000, amount_paid: 1850000, photo_url: '', trimester: 'Trimester I', year_of_study: 'Year 1', quick_module_code: '', quick_module_name: '', quick_lecturer: '', quick_invigilator: '', quick_venue: 'MAIN HALL A' });
   const [faculty, setFaculty] = useState({ faculty_name: '', dean_name: '' });
   const [lecturer, setLecturer] = useState({ lecturer_name: '', faculty_name: '', courses_assigned: '' });
