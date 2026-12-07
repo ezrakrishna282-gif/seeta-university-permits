@@ -88,6 +88,25 @@ const downloadPermitFile = async (student, papers, theme) => {
   }
 };
 
+const formatPermitQrText = (st, p) => {
+  const dt = p?.exam_date ? String(p.exam_date).slice(0, 10) : 'TBA';
+  const expired = Boolean(p?.is_expired);
+  const status = expired ? 'OUT OF SERVICE (EXAM DATE PASSED)' : (st.permit_status === 2 ? 'ELIGIBLE - SPECIAL OVERRIDE' : st.permit_status === 1 ? 'ELIGIBLE - CLEARED FOR EXAMS' : 'NOT ELIGIBLE / PERMIT HELD');
+  const tok = p?.paper_qr_token || st.secure_qr_token || st.reg_no;
+  return [
+    'SEETA UNIVERSITY - OFFICIAL EXAM PERMIT',
+    'ELIGIBILITY: ' + status,
+    'STUDENT: ' + (st.full_name || ''),
+    'REG NO: ' + (st.reg_no || '') + ' | GENDER: ' + (st.gender || 'M / F'),
+    'FACULTY: ' + (st.faculty_name || ''),
+    'PROGRAMME: ' + (st.programme || ''),
+    p ? ('EXAM: ' + p.module_code + ' - ' + p.module_name) : 'EXAM: ALL REGISTERED PAPERS',
+    p ? ('DATE: ' + dt + ' | TIME: ' + (p.exam_time || '09:00 AM') + ' | ROOM: ' + (p.venue || 'MAIN HALL')) : '',
+    p ? ('LECTURER: ' + (p.lecturer_name || 'Lecturer') + ' | INVIGILATOR: ' + (p.invigilator_name || 'Invigilator')) : '',
+    'PHOTO ON FILE: ' + (st.photo_url ? 'VERIFIED PORTRAIT ATTACHED' : 'NONE'),
+    'VERIFY-TOKEN: ' + tok
+  ].filter(Boolean).join('\n');
+};
 export default function StudentPortal({ regNo, token }) {
   const [data, setData] = useState(null);
   const [err, setErr] = useState('');
@@ -152,7 +171,7 @@ export default function StudentPortal({ regNo, token }) {
               </table>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '18px' }}>
                 <div style={{ flex: 1 }}><div style={{ textAlign: 'center', fontWeight: '900', fontSize: '14px', marginBottom: '6px', color: bColor }}>EXAMINATION GUIDELINES</div><div style={{ fontSize: '12.5px', lineHeight: '1.55' }}>{(theme.guidelines || DEFAULT_GUIDELINES).map((g, i) => <div key={i}>{g}</div>)}</div></div>
-                <div style={{ textAlign: 'center', flexShrink: 0, width: '132px', padding: '7px', background: '#ffffff', border: '2px solid ' + bColor, borderRadius: '4px' }}><QRCodeCanvas value={('https://' + 'seeta-university-permits' + 'about:sanitized') + encodeURIComponent(s.secure_qr_token || s.reg_no)} /><div style={{ fontSize: '9.5px', fontWeight: '800', marginTop: '4px' }}>{s.reg_no}</div><div style={{ fontSize: '8px', color: '#15803d', fontWeight: '700' }}>SCAN TO VERIFY</div></div>
+                <div style={{ textAlign: 'center', flexShrink: 0, width: '132px', padding: '7px', background: '#ffffff', border: '2px solid ' + bColor, borderRadius: '4px' }}><QRCodeCanvas value={formatPermitQrText(s, null)} /><div style={{ fontSize: '9.5px', fontWeight: '800', marginTop: '4px' }}>{s.reg_no}</div><div style={{ fontSize: '8px', color: '#15803d', fontWeight: '700' }}>SCAN TO VERIFY</div></div>
               </div>
             </div>
           </div>

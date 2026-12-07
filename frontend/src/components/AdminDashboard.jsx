@@ -2,6 +2,25 @@ import React, { useState, useEffect } from 'react';
 import { apiRequest, assetUrl } from '../api';
 import { QRCodeCanvas } from 'qrcode.react';
 
+const formatPermitQrText = (st, p) => {
+  const dt = p?.exam_date ? String(p.exam_date).slice(0, 10) : 'TBA';
+  const expired = Boolean(p?.is_expired);
+  const status = expired ? 'OUT OF SERVICE (EXAM DATE PASSED)' : (st.permit_status === 2 ? 'ELIGIBLE - SPECIAL OVERRIDE' : st.permit_status === 1 ? 'ELIGIBLE - CLEARED FOR EXAMS' : 'NOT ELIGIBLE / PERMIT HELD');
+  const tok = p?.paper_qr_token || st.secure_qr_token || st.reg_no;
+  return [
+    'SEETA UNIVERSITY - OFFICIAL EXAM PERMIT',
+    'ELIGIBILITY: ' + status,
+    'STUDENT: ' + (st.full_name || ''),
+    'REG NO: ' + (st.reg_no || '') + ' | GENDER: ' + (st.gender || 'M / F'),
+    'FACULTY: ' + (st.faculty_name || ''),
+    'PROGRAMME: ' + (st.programme || ''),
+    p ? ('EXAM: ' + p.module_code + ' - ' + p.module_name) : 'EXAM: ALL REGISTERED PAPERS',
+    p ? ('DATE: ' + dt + ' | TIME: ' + (p.exam_time || '09:00 AM') + ' | ROOM: ' + (p.venue || 'MAIN HALL')) : '',
+    p ? ('LECTURER: ' + (p.lecturer_name || 'Lecturer') + ' | INVIGILATOR: ' + (p.invigilator_name || 'Invigilator')) : '',
+    'PHOTO ON FILE: ' + (st.photo_url ? 'VERIFIED PORTRAIT ATTACHED' : 'NONE'),
+    'VERIFY-TOKEN: ' + tok
+  ].filter(Boolean).join('\n');
+};
 export default function AdminDashboard({ token }) {
   const [tab, setTab] = useState('students');
   const [registry, setRegistry] = useState({ faculties: [], lecturers: [], invigilators: [], modules: [], students: [], papers: [], reports: [] });
@@ -365,7 +384,7 @@ const exportCsv = () => {
               {previewStudent.photo_url && <img src={assetUrl(previewStudent.photo_url)} alt="" style={{ width: '68px', height: '78px', objectFit: 'cover', borderRadius: '4px', border: '2px solid #091342' }} />}
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <QRCodeCanvas value={('https://' + 'seeta-university-permits' + 'about:sanitized') + encodeURIComponent(previewStudent.secure_qr_token || previewStudent.reg_no)} />
+              <QRCodeCanvas value={formatPermitQrText(previewStudent, null)} />
               <div style={{ display: 'flex', gap: '8px' }}>
                 <button type="button" onClick={() => window.print()} style={{ background: '#16a34a', color: '#fff', border: 0, padding: '8px 14px', borderRadius: '6px', fontWeight: '700' }}>Print Permit</button>
                 <button type="button" onClick={() => setPreviewStudent(null)} style={{ background: '#091342', color: '#fff', border: 0, padding: '8px 14px', borderRadius: '6px', fontWeight: '700' }}>Close</button>
