@@ -6,6 +6,17 @@ import { apiRequest, assetUrl } from './api';
 
 export default function App() { const [showSplash, setShowSplash] = React.useState(true); React.useEffect(() => { const t = setTimeout(() => setShowSplash(false), 400); return () => clearTimeout(t); }, []);
   const [auth, setAuth] = useState(null);
+const speakPublicVerify = (d) => {
+  try {
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      const text = d?.valid
+        ? (d.eligible ? `Valid permit for ${d.student?.full_name || 'student'}` : `Permit held for ${d.student?.full_name || 'student'}`)
+        : 'Invalid permit';
+      window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+    }
+  } catch {}
+};
 const [publicVerify, setPublicVerify] = useState(null);
 useEffect(() => {
   const params = new URLSearchParams(window.location.search);
@@ -73,7 +84,7 @@ useEffect(() => {
             ) : (
               <div>
                 <div style={{ padding: '10px 14px', borderRadius: '8px', textAlign: 'center', fontWeight: '900', fontSize: '14px', marginBottom: '16px', background: publicVerify.eligible ? '#dcfce7' : '#fee2e2', color: publicVerify.eligible ? '#166534' : '#991b1b', border: '2px solid ' + (publicVerify.eligible ? '#16a34a' : '#dc2626') }}>
-                  {publicVerify.statusLabel}
+                  {publicVerify.statusLabel} <button type='button' onClick={() => speakPublicVerify(publicVerify)} style={{ marginLeft: '8px', padding: '3px 8px', background: '#091342', color: '#fde047', border: 0, borderRadius: '4px', fontSize: '11px', cursor: 'pointer', minHeight: 'auto' }}>🔊 Speak</button>
                 </div>
                 <div style={{ display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '16px', padding: '12px', background: '#f8fafc', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
                   {st.photo_url ? <img src={assetUrl(st.photo_url)} alt="Student" style={{ width: '104px', height: '118px', objectFit: 'cover', borderRadius: '6px', border: '2px solid #091342' }} /> : <div style={{ width: '104px', height: '118px', borderRadius: '6px', border: '2px solid #091342', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: '700' }}>NO PHOTO</div>}
@@ -114,7 +125,7 @@ useEffect(() => {
               <div style={{ padding: '16px', background: '#fee2e2', border: '2px solid #dc2626', borderRadius: '8px', color: '#991b1b', textAlign: 'center', fontWeight: '800' }}>{publicVerify.error}</div>
             ) : (
               <div>
-                <div style={{ padding: '9px', borderRadius: '8px', textAlign: 'center', fontWeight: '900', marginBottom: '14px', background: publicVerify.eligible ? '#dcfce7' : '#fee2e2', color: publicVerify.eligible ? '#166534' : '#991b1b' }}>{publicVerify.statusLabel}</div>
+                <div style={{ padding: '9px', borderRadius: '8px', textAlign: 'center', fontWeight: '900', marginBottom: '14px', background: publicVerify.eligible ? '#dcfce7' : '#fee2e2', color: publicVerify.eligible ? '#166534' : '#991b1b' }}>{publicVerify.statusLabel} <button type='button' onClick={() => speakPublicVerify(publicVerify)} style={{ marginLeft: '8px', padding: '3px 8px', background: '#091342', color: '#fde047', border: 0, borderRadius: '4px', fontSize: '11px', cursor: 'pointer', minHeight: 'auto' }}>🔊 Speak</button></div>
                 <div style={{ display: 'flex', gap: '14px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '14px', padding: '10px', background: '#f8fafc', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
                   {st.photo_url && <img src={assetUrl(st.photo_url)} alt="Student" style={{ width: '96px', height: '110px', objectFit: 'cover', borderRadius: '6px', border: '2px solid #091342' }} />}
                   <div style={{ flex: 1, fontSize: '13px', lineHeight: '1.6' }}>
@@ -151,7 +162,7 @@ useEffect(() => {
               <div style={{ padding: '16px', background: '#fee2e2', border: '2px solid #dc2626', borderRadius: '8px', color: '#991b1b', textAlign: 'center', fontWeight: '800' }}>{publicVerify.error}</div>
             ) : (
               <div>
-                <div style={{ padding: '9px', borderRadius: '8px', textAlign: 'center', fontWeight: '900', marginBottom: '14px', background: publicVerify.eligible ? '#dcfce7' : '#fee2e2', color: publicVerify.eligible ? '#166534' : '#991b1b' }}>{publicVerify.statusLabel}</div>
+                <div style={{ padding: '9px', borderRadius: '8px', textAlign: 'center', fontWeight: '900', marginBottom: '14px', background: publicVerify.eligible ? '#dcfce7' : '#fee2e2', color: publicVerify.eligible ? '#166534' : '#991b1b' }}>{publicVerify.statusLabel} <button type='button' onClick={() => speakPublicVerify(publicVerify)} style={{ marginLeft: '8px', padding: '3px 8px', background: '#091342', color: '#fde047', border: 0, borderRadius: '4px', fontSize: '11px', cursor: 'pointer', minHeight: 'auto' }}>🔊 Speak</button></div>
                 <div style={{ display: 'flex', gap: '14px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '14px', padding: '10px', background: '#f8fafc', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
                   {st.photo_url && <img src={assetUrl(st.photo_url)} alt="Student" style={{ width: '96px', height: '110px', objectFit: 'cover', borderRadius: '6px', border: '2px solid #091342' }} />}
                   <div style={{ flex: 1, fontSize: '13px', lineHeight: '1.6' }}>
@@ -188,7 +199,7 @@ useEffect(() => {
               <div style={{ padding: '16px', background: '#fee2e2', border: '2px solid #dc2626', borderRadius: '8px', color: '#991b1b', textAlign: 'center', fontWeight: '800' }}>{publicVerify.error}</div>
             ) : (
               <div>
-                <div style={{ padding: '9px', borderRadius: '8px', textAlign: 'center', fontWeight: '900', marginBottom: '14px', background: publicVerify.eligible ? '#dcfce7' : '#fee2e2', color: publicVerify.eligible ? '#166534' : '#991b1b' }}>{publicVerify.statusLabel}</div>
+                <div style={{ padding: '9px', borderRadius: '8px', textAlign: 'center', fontWeight: '900', marginBottom: '14px', background: publicVerify.eligible ? '#dcfce7' : '#fee2e2', color: publicVerify.eligible ? '#166534' : '#991b1b' }}>{publicVerify.statusLabel} <button type='button' onClick={() => speakPublicVerify(publicVerify)} style={{ marginLeft: '8px', padding: '3px 8px', background: '#091342', color: '#fde047', border: 0, borderRadius: '4px', fontSize: '11px', cursor: 'pointer', minHeight: 'auto' }}>🔊 Speak</button></div>
                 <div style={{ display: 'flex', gap: '14px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '14px', padding: '10px', background: '#f8fafc', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
                   {st.photo_url && <img src={assetUrl(st.photo_url)} alt="Student" style={{ width: '96px', height: '110px', objectFit: 'cover', borderRadius: '6px', border: '2px solid #091342' }} />}
                   <div style={{ flex: 1, fontSize: '13px', lineHeight: '1.6' }}>
