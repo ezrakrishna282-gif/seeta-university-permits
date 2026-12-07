@@ -2,10 +2,21 @@ import React, { useEffect, useState } from 'react';
 import StudentPortal from './components/StudentPortal';
 import AdminDashboard from './components/AdminDashboard';
 import InvigilatorPortal from './components/InvigilatorPortal';
-import { apiRequest } from './api';
+import { apiRequest, assetUrl } from './api';
 
 export default function App() { const [showSplash, setShowSplash] = React.useState(true); React.useEffect(() => { const t = setTimeout(() => setShowSplash(false), 400); return () => clearTimeout(t); }, []);
   const [auth, setAuth] = useState(null);
+const [publicVerify, setPublicVerify] = useState(null);
+useEffect(() => {
+  const params = new URLSearchParams(window.location.search);
+  const vTok = params.get('verify');
+  if (vTok) {
+    setPublicVerify({ loading: true });
+    apiRequest('/api/public/verify-permit?token=' + encodeURIComponent(vTok))
+      .then(d => setPublicVerify(d))
+      .catch(e => setPublicVerify({ valid: false, error: e.message || 'Invalid or forged permit QR code.' }));
+  }
+}, []);
   const [panel, setPanel] = useState('STUDENT');
   const [mode, setMode] = useState('LOGIN');
   const [username, setUsername] = useState(''); const [invigilatorName, setInvigilatorName] = useState(''); const [invList, setInvList] = useState([]);
@@ -43,6 +54,51 @@ export default function App() { const [showSplash, setShowSplash] = React.useSta
     <img src="./seeta.logo.png" alt="" style={{ position: 'fixed', top: '54%', left: '50%', transform: 'translate(-50%, -50%)', width: '430px', height: '430px', objectFit: 'contain', opacity: 0.05, pointerEvents: 'none', zIndex: 0 }} />
   );
 
+    if (publicVerify) {
+    const st = publicVerify.student;
+    return (
+      <div style={{ minHeight: '100vh', background: '#091342', padding: '20px 14px', fontFamily: 'Segoe UI, Arial, sans-serif' }}>
+        <div style={{ maxWidth: '640px', margin: '0 auto', background: '#fff', borderRadius: '12px', overflow: 'hidden', border: '3px solid #b59a3a', boxShadow: '0 12px 32px rgba(0,0,0,0.35)' }}>
+          <div style={{ background: '#091342', color: '#fff', padding: '16px 20px', textAlign: 'center', borderBottom: '4px solid #b59a3a' }}>
+            <img src="./seeta.logo.png" alt="Seeta University" style={{ width: '58px', height: '58px', background: '#fff', borderRadius: '50%', padding: '4px', marginBottom: '6px' }} />
+            <div style={{ fontSize: '18px', fontWeight: '900' }}>SEETA UNIVERSITY</div>
+            <div style={{ fontSize: '12px', color: '#fde047', fontWeight: '700' }}>OFFICIAL EXAMINATION PERMIT VERIFICATION</div>
+          </div>
+          <div style={{ padding: '20px' }}>
+            {publicVerify.loading ? <div style={{ textAlign: 'center', padding: '24px', fontWeight: '700' }}>Verifying Cryptographic Permit Signature...</div> : !publicVerify.valid ? (
+              <div style={{ padding: '18px', background: '#fee2e2', border: '2px solid #dc2626', borderRadius: '8px', color: '#991b1b', textAlign: 'center' }}>
+                <div style={{ fontSize: '18px', fontWeight: '900', marginBottom: '6px' }}>INVALID / UNVERIFIED PERMIT</div>
+                <div>{publicVerify.error}</div>
+              </div>
+            ) : (
+              <div>
+                <div style={{ padding: '10px 14px', borderRadius: '8px', textAlign: 'center', fontWeight: '900', fontSize: '14px', marginBottom: '16px', background: publicVerify.eligible ? '#dcfce7' : '#fee2e2', color: publicVerify.eligible ? '#166534' : '#991b1b', border: '2px solid ' + (publicVerify.eligible ? '#16a34a' : '#dc2626') }}>
+                  {publicVerify.statusLabel}
+                </div>
+                <div style={{ display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '16px', padding: '12px', background: '#f8fafc', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
+                  {st.photo_url ? <img src={assetUrl(st.photo_url)} alt="Student" style={{ width: '104px', height: '118px', objectFit: 'cover', borderRadius: '6px', border: '2px solid #091342' }} /> : <div style={{ width: '104px', height: '118px', borderRadius: '6px', border: '2px solid #091342', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: '700' }}>NO PHOTO</div>}
+                  <div style={{ flex: 1, minWidth: '210px', fontSize: '13.5px', lineHeight: '1.65' }}>
+                    <div><strong>Full Name:</strong> {st.full_name}</div>
+                    <div><strong>Reg Number:</strong> {st.reg_no}</div>
+                    <div><strong>Gender:</strong> {st.gender} &nbsp;|&nbsp; <strong>Year:</strong> {st.year_of_study}</div>
+                    <div><strong>Faculty:</strong> {st.faculty_name}</div>
+                    <div><strong>Programme:</strong> {st.programme}</div>
+                    <div style={{ marginTop: '4px', display: 'inline-block', background: '#091342', color: '#fde047', padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: '800' }}>REGISTRY SERIAL: {st.security_serial}</div>
+                  </div>
+                </div>
+                <div style={{ fontWeight: '800', fontSize: '13px', color: '#091342', marginBottom: '6px' }}>REGISTERED EXAMINATIONS ({(publicVerify.papers || []).length})</div>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+                  <thead><tr style={{ background: '#f1f5f9' }}><th style={{ padding: '7px', border: '1px solid #cbd5e1', textAlign: 'left' }}>Module</th><th style={{ padding: '7px', border: '1px solid #cbd5e1' }}>Lecturer &amp; Invigilator</th><th style={{ padding: '7px', border: '1px solid #cbd5e1' }}>Date &amp; Room</th></tr></thead>
+                  <tbody>{(publicVerify.papers || []).map((p, idx) => <tr key={idx}><td style={{ padding: '7px', border: '1px solid #cbd5e1' }}><b>{p.module_code}</b> - {p.module_name}</td><td style={{ padding: '7px', border: '1px solid #cbd5e1' }}>{p.lecturer_name || 'Lecturer'} / {p.invigilator_name || 'Invigilator'}</td><td style={{ padding: '7px', border: '1px solid #cbd5e1' }}>{String(p.exam_date || '').slice(0, 10)} ({p.venue})</td></tr>)}</tbody>
+                </table>
+              </div>
+            )}
+            <button onClick={() => { window.history.replaceState({}, '', window.location.pathname); setPublicVerify(null); }} style={{ marginTop: '16px', width: '100%', padding: '11px', background: '#091342', color: '#fff', border: 0, borderRadius: '6px', fontWeight: '700', cursor: 'pointer' }}>Open Seeta University Portal</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
   if (showSplash) return (<div style={{position:'fixed',inset:0,background:'linear-gradient(135deg,#060d2e,#142878)',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',color:'#fff',fontFamily:'Segoe UI,sans-serif',zIndex:9999}}><img src='./seeta.logo.png' alt='Seeta University' style={{width:125,height:125,objectFit:'contain',background:'#fff',borderRadius:'50%',padding:10,boxShadow:'0 12px 35px rgba(0,0,0,0.45)',marginBottom:20}}/><div style={{fontSize:26,fontWeight:900,letterSpacing:1}}>SEETA UNIVERSITY</div><div style={{fontSize:13,color:'#fde047',fontWeight:700,marginTop:4}}>EXAMINATION PERMIT VERIFICATION SYSTEM</div><div style={{width:180,height:4,background:'rgba(255,255,255,0.2)',borderRadius:99,overflow:'hidden',marginTop:22}}><div style={{width:'100%',height:'100%',background:'#d4af37'}}/></div></div>); if (auth) {
     return (
       <div style={{ minHeight: '100vh', background: '#f0f4f8', position: 'relative' }}>

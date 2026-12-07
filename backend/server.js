@@ -45,6 +45,26 @@ const SECRET = process.env.QR_SECRET_KEY || 'seeta_uni_super_secret_2026';
 app.get('/api/public/catalog', async (req,res) => { try { const [faculties]=await pool.query('SELECT * FROM su_faculties ORDER BY faculty_name'); const [lecturers]=await pool.query('SELECT * FROM su_lecturers ORDER BY lecturer_name'); const [invigilators]=await pool.query('SELECT username,full_name FROM su_staff WHERE role="INVIGILATOR" ORDER BY full_name'); const [modules]=await pool.query('SELECT * FROM su_modules ORDER BY module_code'); const [students]=await pool.query('SELECT reg_no,full_name,faculty_name,programme FROM su_students ORDER BY full_name'); res.json({faculties,lecturers,invigilators,modules,students}); } catch(e){ res.json({faculties:[],lecturers:[],invigilators:[],modules:[],students:[]}); } }); const permitFiles = new Map();
 app.post('/api/permit/render-file', (req, res) => { const { dataUrl, filename } = req.body || {}; const m = String(dataUrl || '').match(/^data:image\/png;base64,(.+)$/); if (!m) return res.status(400).json({ error: 'Invalid permit image.' }); const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7); const safeName = String(filename || 'Seeta-Exam-Permit.png').replace(/[^A-Za-z0-9._-]/g, '_'); permitFiles.set(id, { buf: Buffer.from(m[1], 'base64'), name: safeName }); setTimeout(() => permitFiles.delete(id), 300000); res.json({ url: '/api/permit/file/' + id }); });
 app.get('/api/permit/file/:id', (req, res) => { const item = permitFiles.get(req.params.id); if (!item) return res.status(404).send('Expired'); res.setHeader('Content-Type', 'image/png'); res.setHeader('Content-Disposition', 'attachment; filename="' + item.name + '"' ); res.send(item.buf); });
+app.get('/api/public/verify-permit', async (req,res) => {
+  const raw = String(req.query.token || '').trim().toUpperCase();
+  if(!raw) return res.status(400).json({valid:false, error:'Missing verification token.'});
+  const parts = raw.split('|');
+  const regNo = parts[0]==='SU-SEC' && parts[1] ? parts[1] : raw;
+  const [rows] = await pool.query('SELECT * FROM su_students WHERE UPPER(reg_no)=?', [regNo]);
+  if(!rows.length) return res.status(404).json({valid:false, error:'No official Seeta University record found for this QR code.'});
+  const st = rows[0];
+  const expected = buildSecureQrToken(st);
+  if(parts[0]==='SU-SEC' && expected !== raw) return res.status(403).json({valid:false, error:'FORGED OR ALTERED QR SIGNATURE DETECTED.'});
+  const [papers] = await pool.query('SELECT * FROM su_student_papers WHERE UPPER(reg_no)=? ORDER BY exam_date', [st.reg_no]);
+  const eligible = st.permit_status===1 || st.permit_status===2;
+  res.json({
+    valid: true,
+    eligible,
+    statusLabel: st.permit_status===2 ? 'SPECIAL OVERRIDE PERMIT' : eligible ? 'ELIGIBLE — CLEARED FOR EXAMS' : 'NOT ELIGIBLE / PERMIT HELD',
+    student: { reg_no: st.reg_no, full_name: st.full_name, faculty_name: st.faculty_name, programme: st.programme, trimester: st.trimester, year_of_study: st.year_of_study, academic_year: st.academic_year || '2026/2027', gender: st.gender || 'M / F', photo_url: st.photo_url, permit_status: st.permit_status, security_serial: buildSecuritySerial(st) },
+    papers
+  });
+});
 app.get('/api/health', async (req,res) => { try { await pool.query('SELECT 1'); res.json({status:'OK'}); } catch(e){res.status(500).json({error:e.message});} });
 
 app.post('/api/portal/login', async (req,res) => {
