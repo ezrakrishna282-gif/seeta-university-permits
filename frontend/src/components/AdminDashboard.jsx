@@ -82,6 +82,7 @@ export default function AdminDashboard({ token }) {
     }).catch(e => setMsg(e.message));
     apiRequest('/api/reports/summary', { token }).then(d => { if (Array.isArray(d?.logs)) setLiveAudit(d.logs); }).catch(() => {});
   };
+  useEffect(() => { try { if (registry.students.length) localStorage.setItem('seeta_admin_registry_cache', JSON.stringify(registry)); } catch {} }, [registry]);
   useEffect(() => { load(); apiRequest('/api/policy').then(d => { if (d?.minPercent >= 0) setFeePolicy(d); }).catch(() => {}); }, [token]);
 
   const saveTheme = (n) => { setTheme(n); localStorage.setItem('seeta_permit_theme', JSON.stringify(n)); setMsg('Permit theme updated.'); };
