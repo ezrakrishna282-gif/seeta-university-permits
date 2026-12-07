@@ -199,13 +199,31 @@ const exportCsv = () => {
                 <div><label style={lbl}>Exam Room</label><input style={inp} list="dl-ven" placeholder="MAIN HALL A" value={student.quick_venue} onChange={e => setStudent({ ...student, quick_venue: e.target.value.toUpperCase() })} /></div>
               </div>
 
+                            <div style={{ background: '#f8fafc', padding: '10px', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                  <span style={{ fontSize: '11px', fontWeight: '800', color: '#091342' }}>ASSIGNED EXAM PAPERS / MODULES ({batchPapers.length} Paper{batchPapers.length > 1 ? 's' : ''})</span>
+                  <button type="button" onClick={() => setBatchPapers([...batchPapers, { module_code: '', module_name: '', lecturer_name: '', invigilator_name: '', exam_date: '2026-12-15', exam_time: '09:00 AM - 12:00 PM', venue: 'MAIN HALL A' }])} style={{ background: '#091342', color: '#fde047', border: 0, padding: '5px 11px', borderRadius: '5px', fontSize: '11px', fontWeight: '700', cursor: 'pointer', minHeight: 'auto' }}>+ Add Another Exam Paper</button>
+                </div>
+                {batchPapers.map((bp, pidx) => (
+                  <div key={pidx} style={{ display: 'grid', gridTemplateColumns: '1fr 1.5fr 1fr 1fr 1fr 0.9fr auto', gap: '6px', marginBottom: '6px' }}>
+                    <input style={inp} list="dl-mc" placeholder="Module Code" value={bp.module_code} onChange={e => { const v = e.target.value.toUpperCase(); const m = allMods.find(x => x.module_code === v); const cp = [...batchPapers]; cp[pidx] = { ...bp, module_code: v, module_name: m?.module_name || bp.module_name, lecturer_name: m?.lecturer_name || bp.lecturer_name, invigilator_name: m?.invigilator_name || bp.invigilator_name, venue: m?.venue || bp.venue, exam_date: m?.exam_date ? String(m.exam_date).slice(0, 10) : bp.exam_date }; setBatchPapers(cp); }} />
+                    <input style={inp} list="dl-mn" placeholder="Module Title" value={bp.module_name} onChange={e => { const cp = [...batchPapers]; cp[pidx] = { ...bp, module_name: e.target.value }; setBatchPapers(cp); }} />
+                    <input style={inp} list="dl-lec" placeholder="Lecturer" value={bp.lecturer_name} onChange={e => { const cp = [...batchPapers]; cp[pidx] = { ...bp, lecturer_name: e.target.value }; setBatchPapers(cp); }} />
+                    <input style={inp} list="dl-inv" placeholder="Invigilator" value={bp.invigilator_name} onChange={e => { const cp = [...batchPapers]; cp[pidx] = { ...bp, invigilator_name: e.target.value }; setBatchPapers(cp); }} />
+                    <input style={inp} type="date" value={bp.exam_date} onChange={e => { const cp = [...batchPapers]; cp[pidx] = { ...bp, exam_date: e.target.value }; setBatchPapers(cp); }} />
+                    <input style={inp} list="dl-ven" placeholder="Room" value={bp.venue} onChange={e => { const cp = [...batchPapers]; cp[pidx] = { ...bp, venue: e.target.value.toUpperCase() }; setBatchPapers(cp); }} />
+                    {batchPapers.length > 1 && <button type="button" onClick={() => setBatchPapers(batchPapers.filter((_, j) => j !== pidx))} style={{ background: '#fee2e2', color: '#dc2626', border: 0, borderRadius: '4px', padding: '0 8px', fontWeight: 'bold', cursor: 'pointer', minHeight: 'auto' }}>X</button>}
+                  </div>
+                ))}
+              </div>
               {batchStudents.map((bs, idx) => (
                 <div key={idx} style={{ display: 'grid', gridTemplateColumns: '46px repeat(auto-fit,minmax(165px,1fr))', gap: '8px', padding: '8px', background: '#fff', borderRadius: '6px', border: '1px solid #cbd5e1', alignItems: 'center' }}>
                   <div style={{ width: '42px', height: '48px', borderRadius: '5px', border: '1.5px solid #091342', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f1f5f9', fontSize: '9px', fontWeight: '700' }}>
                     {(bs._prev || bs.photo_url) ? <img src={bs._prev || assetUrl(bs.photo_url)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : '#' + (idx + 1)}
                   </div>
                   <input style={inp} placeholder="Reg No (e.g. 26/08/BSE/U/0051) *" value={bs.reg_no} onChange={e => { const cp = [...batchStudents]; cp[idx] = { ...bs, reg_no: e.target.value.toUpperCase() }; setBatchStudents(cp); }} required />
-                  <input style={inp} placeholder="Candidate Full Name *" value={bs.full_name} onChange={e => { const cp = [...batchStudents]; cp[idx] = { ...bs, full_name: e.target.value.toUpperCase() }; setBatchStudents(cp); }} required />
+                                    <input style={inp} placeholder="Candidate Full Name *" value={bs.full_name} onChange={e => { const cp = [...batchStudents]; cp[idx] = { ...bs, full_name: e.target.value.toUpperCase() }; setBatchStudents(cp); }} required />
+                  <select style={inp} value={bs.gender || 'Male'} onChange={e => { const cp = [...batchStudents]; cp[idx] = { ...bs, gender: e.target.value }; setBatchStudents(cp); }}><option value="Male">Male</option><option value="Female">Female</option></select>
                   <input style={inp} type="number" placeholder="Amount Paid (UGX)" value={bs.amount_paid} onChange={e => { const cp = [...batchStudents]; cp[idx] = { ...bs, amount_paid: e.target.value }; setBatchStudents(cp); }} />
                   <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
                     <label style={{ flex: 1, textAlign: 'center', padding: '7px 6px', background: '#091342', color: '#fff', borderRadius: '6px', fontSize: '11px', fontWeight: '700', cursor: 'pointer' }}>Upload Photo<input type="file" accept="image/*" onChange={e => uploadRowPhoto(e, idx)} style={{ display: 'none' }} /></label>
