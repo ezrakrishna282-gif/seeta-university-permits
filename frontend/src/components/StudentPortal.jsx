@@ -88,24 +88,26 @@ const downloadPermitFile = async (student, papers, theme) => {
   }
 };
 
-const formatPermitQrText = (st, p) => {
-  const dt = p?.exam_date ? String(p.exam_date).slice(0, 10) : 'TBA';
-  const expired = Boolean(p?.is_expired);
-  const status = expired ? 'OUT OF SERVICE (EXAM DATE PASSED)' : (st.permit_status === 2 ? 'ELIGIBLE - SPECIAL OVERRIDE' : st.permit_status === 1 ? 'ELIGIBLE - CLEARED FOR EXAMS' : 'NOT ELIGIBLE / PERMIT HELD');
-  const tok = p?.paper_qr_token || st.secure_qr_token || st.reg_no;
+const formatPermitQrText = (st, papersList = []) => {
+  const arr = Array.isArray(papersList) ? papersList : (papersList ? [papersList] : []);
+  const anyActive = arr.length === 0 || arr.some(p => !p.is_expired);
+  const status = !anyActive ? 'OUT OF SERVICE (EXAM DATES PASSED)' : (st.permit_status === 2 ? 'ELIGIBLE - SPECIAL OVERRIDE' : st.permit_status === 1 ? 'ELIGIBLE - CLEARED FOR EXAMS' : 'NOT ELIGIBLE / PERMIT HELD');
+  const activePaper = arr.find(p => !p.is_expired) || arr[0];
+  const tok = activePaper?.paper_qr_token || st.secure_qr_token || st.reg_no;
+  const modLines = arr.length
+    ? arr.map((p, i) => `PAPER ${i + 1}: ${p.module_code} - ${p.module_name} | ${String(p.exam_date || '').slice(0, 10)} ${p.exam_time || ''} | ${p.venue || 'HALL'} | LEC: ${p.lecturer_name || 'N/A'} | INV: ${p.invigilator_name || 'N/A'}${p.is_expired ? ' [EXPIRED]' : ''}`)
+    : ['PAPERS: NO MODULES ASSIGNED YET'];
   return [
     'SEETA UNIVERSITY - OFFICIAL EXAM PERMIT',
-    'ELIGIBILITY: ' + status,
-    'STUDENT: ' + (st.full_name || ''),
+    'STATUS: ' + status,
+    'NAME: ' + (st.full_name || ''),
     'REG NO: ' + (st.reg_no || '') + ' | GENDER: ' + (st.gender || 'M / F'),
     'FACULTY: ' + (st.faculty_name || ''),
     'PROGRAMME: ' + (st.programme || ''),
-    p ? ('EXAM: ' + p.module_code + ' - ' + p.module_name) : 'EXAM: ALL REGISTERED PAPERS',
-    p ? ('DATE: ' + dt + ' | TIME: ' + (p.exam_time || '09:00 AM') + ' | ROOM: ' + (p.venue || 'MAIN HALL')) : '',
-    p ? ('LECTURER: ' + (p.lecturer_name || 'Lecturer') + ' | INVIGILATOR: ' + (p.invigilator_name || 'Invigilator')) : '',
-    'PHOTO ON FILE: ' + (st.photo_url ? 'VERIFIED PORTRAIT ATTACHED' : 'NONE'),
+    '--- MODULES TO BE DONE (' + arr.length + ') ---',
+    ...modLines,
     'VERIFY-TOKEN: ' + tok
-  ].filter(Boolean).join('\n');
+  ].join('\n');
 };
 export default function StudentPortal({ regNo, token }) {
   const [data, setData] = useState(null);
@@ -167,26 +169,14 @@ export default function StudentPortal({ regNo, token }) {
               <div style={{ textAlign: 'center', fontWeight: '900', fontSize: '14.5px', marginBottom: '6px', color: bColor }}>REGISTERED MODULES</div>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', background: 'rgba(255,255,255,0.55)', marginBottom: '14px' }}>
                 <thead><tr style={{ background: 'rgba(0,0,0,0.04)' }}><th style={{ padding: '7px 10px', border: '1.5px solid ' + bColor, textAlign: 'left' }}>Module Code &amp; Name</th><th style={{ padding: '7px 10px', border: '1.5px solid ' + bColor }}>Lecturer</th><th style={{ padding: '7px 10px', border: '1.5px solid ' + bColor }}>Invigilator</th><th style={{ padding: '7px 10px', border: '1.5px solid ' + bColor }}>Status</th><th style={{ padding: '7px 10px', border: '1.5px solid ' + bColor }}>Date, Time &amp; Room</th></tr></thead>
-                <tbody>{papers.map(p => <tr key={p.id || p.module_code}><td style={{ padding: '7px 10px', border: '1.5px solid ' + bColor, fontWeight: '600' }}>{p.module_code ? `${p.module_code} - ` : ''}{p.module_name}</td><td style={{ padding: '7px 10px', border: '1.5px solid ' + bColor, textAlign: 'center' }}>{p.lecturer_name || 'Assigned'}</td><td style={{ padding: '7px 10px', border: '1.5px solid ' + bColor, textAlign: 'center' }}>{p.invigilator_name || 'Assigned'}</td><td style={{ padding: '7px 10px', border: '1.5px solid ' + bColor, textAlign: 'center', fontWeight: '600', color: p.is_expired ? '#dc2626' : p.paper_type === 'RETAKE' ? '#b91c1c' : '#111827' }}>{p.is_expired ? 'OUT OF SERVICE' : p.paper_type === 'RETAKE' ? 'Retake' : 'Normal Progress'}</td><td style={{ padding: '7px 10px', border: '1.5px solid ' + bColor, textAlign: 'center', fontWeight: '600' }}>{String(p.exam_date || '').split('T')[0]} {p.exam_time ? `(${p.exam_time})` : ''} {p.venue ? `| ${p.venue}` : ''}</td></tr>)}</tbody>
+                <tbody>{papers.length === 0 ? <tr><td colSpan={5} style={{ padding: '10px', border: '1.5px solid ' + bColor, textAlign: 'center', fontStyle: 'italic' }}>No modules assigned yet.</td></tr> : papers.map(p => <tr key={p.id || p.module_code}><td style={{ padding: '7px 10px', border: '1.5px solid ' + bColor, fontWeight: '600' }}>{p.module_code ? ${p.module_code} -  : ''}{p.module_name}</td><td style={{ padding: '7px 10px', border: '1.5px solid ' + bColor, textAlign: 'center' }}>{p.lecturer_name || 'Assigned'}</td><td style={{ padding: '7px 10px', border: '1.5px solid ' + bColor, textAlign: 'center' }}>{p.invigilator_name || 'Assigned'}</td><td style={{ padding: '7px 10px', border: '1.5px solid ' + bColor, textAlign: 'center', fontWeight: '600', color: p.is_expired ? '#dc2626' : p.paper_type === 'RETAKE' ? '#b91c1c' : '#111827' }}>{p.is_expired ? 'OUT OF SERVICE' : p.paper_type === 'RETAKE' ? 'Retake' : 'Normal Progress'}</td><td style={{ padding: '7px 10px', border: '1.5px solid ' + bColor, textAlign: 'center', fontWeight: '600' }}>{String(p.exam_date || '').split('T')[0]} {p.exam_time ? () : ''} {p.venue ? |  : ''}</td></tr>)}</tbody>
               </table>
-                            {papers.length > 0 && (
-                <div style={{ marginBottom: '12px', padding: '10px', background: 'rgba(255,255,255,0.75)', border: '1.5px solid ' + bColor, borderRadius: '6px' }}>
-                  <div style={{ fontSize: '11px', fontWeight: '900', color: bColor, marginBottom: '8px', textAlign: 'center' }}>UNIQUE PER-EXAM VERIFICATION QR CREDENTIALS ({papers.length} PAPER{papers.length > 1 ? 'S' : ''})</div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))', gap: '10px' }}>
-                    {papers.map((p, idx) => (
-                      <div key={p.id || idx} style={{ textAlign: 'center', padding: '8px', background: p.is_expired ? '#fef2f2' : '#ffffff', border: '1.5px solid ' + (p.is_expired ? '#dc2626' : bColor), borderRadius: '5px', opacity: p.is_expired ? 0.85 : 1 }}>
-                        <div style={{ fontSize: '10px', fontWeight: '900', color: bColor, marginBottom: '4px' }}>{p.module_code || 'PAPER ' + (idx + 1)}</div>
-                        <QRCodeCanvas value={formatPermitQrText(s, p)} size={104} />
-                        <div style={{ fontSize: '9px', fontWeight: '700', marginTop: '4px', color: '#334155' }}>{String(p.exam_date || '').slice(0, 10)} | {p.venue || 'HALL'}</div>
-                        <div style={{ fontSize: '8.5px', fontWeight: '900', color: p.is_expired ? '#dc2626' : '#15803d', marginTop: '2px' }}>{p.is_expired ? 'OUT OF SERVICE (EXPIRED)' : 'ACTIVE EXAM QR'}</div>
-                      </div>
-                    ))}
-                  </div>
+                                              </div>
                 </div>
               )}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '18px' }}>
                 <div style={{ flex: 1 }}><div style={{ textAlign: 'center', fontWeight: '900', fontSize: '14px', marginBottom: '6px', color: bColor }}>EXAMINATION GUIDELINES</div><div style={{ fontSize: '12.5px', lineHeight: '1.55' }}>{(theme.guidelines || DEFAULT_GUIDELINES).map((g, i) => <div key={i}>{g}</div>)}</div></div>
-                <div style={{ textAlign: 'center', flexShrink: 0, width: '132px', padding: '7px', background: '#ffffff', border: '2px solid ' + bColor, borderRadius: '4px' }}><QRCodeCanvas value={formatPermitQrText(s, null)} /><div style={{ fontSize: '9.5px', fontWeight: '800', marginTop: '4px' }}>{s.reg_no}</div><div style={{ fontSize: '8px', color: '#15803d', fontWeight: '700' }}>SCAN TO VERIFY</div></div>
+                <div style={{ textAlign: 'center', flexShrink: 0, width: '132px', padding: '7px', background: '#ffffff', border: '2px solid ' + bColor, borderRadius: '4px' }}><QRCodeCanvas value={formatPermitQrText(s, papers)} /><div style={{ fontSize: '9.5px', fontWeight: '800', marginTop: '4px' }}>{s.reg_no}</div><div style={{ fontSize: '8px', color: '#15803d', fontWeight: '700' }}>SCAN TO VERIFY</div></div>
               </div>
             </div>
           </div>
