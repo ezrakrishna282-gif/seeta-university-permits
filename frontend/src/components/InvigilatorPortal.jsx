@@ -8,7 +8,7 @@ export default function InvigilatorPortal({ token, name }) {
   const [res, setRes] = useState(null);
   const [summary, setSummary] = useState(null); const [catalog, setCatalog] = useState({ faculties: [], lecturers: [], invigilators: [], modules: [], students: [] });
   const [cameraActive, setCameraActive] = useState(false);
-  const [cameraError, setCameraError] = useState(''); const [voiceOn, setVoiceOn] = useState(true); const [examPaper, setExamPaper] = useState(''); useEffect(() => { apiRequest('/api/invigilator/offline-roster', { token }).then(d => { if (d?.students) localStorage.setItem('seeta_offline_roster', JSON.stringify(d)); }).catch(() => {}); }, [token]); const announceResult = (isValid, data) => { if (!voiceOn) return; try { const ctx = new (window.AudioContext || window.webkitAudioContext)(); const osc = ctx.createOscillator(); const gain = ctx.createGain(); osc.connect(gain); gain.connect(ctx.destination); gain.gain.value = 0.25; osc.frequency.value = isValid ? 880 : 240; osc.start(); if (isValid) setTimeout(() => { osc.frequency.value = 1320; }, 140); setTimeout(() => { osc.stop(); ctx.close(); }, 340); } catch {} try { if ('speechSynthesis' in window) { window.speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(isValid ? 'Valid' : (data?.outOfService ? 'Out of service, exam date passed' : 'Invalid')); u.volume = 1; u.rate = 0.95; u.pitch = isValid ? 1.05 : 0.85; window.speechSynthesis.speak(u); } } catch {} }; const extractQrReg = (raw) => { const s = String(raw || '').trim(); if (!s) return ''; try { if (s.includes('verify=')) { const u = new URL(s); const v = u.searchParams.get('verify'); if (v) return decodeURIComponent(v).trim().toUpperCase(); } } catch {} if (s.toUpperCase().startsWith('SU-SEC|') || s.toUpperCase().startsWith('SU-PAPER|')) return s.toUpperCase(); try { const j = JSON.parse(s); if (j.secure_qr_token) return String(j.secure_qr_token).toUpperCase(); return String(j.reg_no || j.regNo || j.token || s).trim(); } catch {} const m = s.match(/([0-9]{2}\/[0-9]{2}\/[A-Z0-9]+\/[A-Z]\/[0-9]+)/i); return m ? m[1].toUpperCase() : s; };
+  const [cameraError, setCameraError] = useState(''); const [voiceOn, setVoiceOn] = useState(true); const [examPaper, setExamPaper] = useState(''); useEffect(() => { apiRequest('/api/invigilator/offline-roster', { token }).then(d => { if (d?.students) localStorage.setItem('seeta_offline_roster', JSON.stringify(d)); }).catch(() => {}); }, [token]); const announceResult = (isValid, data) => { if (!voiceOn) return; try { const ctx = new (window.AudioContext || window.webkitAudioContext)(); const osc = ctx.createOscillator(); const gain = ctx.createGain(); osc.connect(gain); gain.connect(ctx.destination); gain.gain.value = 0.25; osc.frequency.value = isValid ? 880 : 240; osc.start(); if (isValid) setTimeout(() => { osc.frequency.value = 1320; }, 140); setTimeout(() => { osc.stop(); ctx.close(); }, 340); } catch {} try { if ('speechSynthesis' in window) { window.speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(isValid ? 'Valid' : (data?.outOfService ? 'Out of service, exam date passed' : 'Invalid')); u.volume = 1; u.rate = 0.95; u.pitch = isValid ? 1.05 : 0.85; window.speechSynthesis.speak(u); } } catch {} }; const extractQrReg = (raw) => { const s = String(raw || '').trim(); if (!s) return ''; const mTok = s.match(/VERIFY-TOKEN:\s*([^\r\n]+)/i); if (mTok && mTok[1]) return mTok[1].trim().toUpperCase(); try { if (s.includes('verify=')) { const u = new URL(s); const v = u.searchParams.get('verify'); if (v) return decodeURIComponent(v).trim().toUpperCase(); } } catch {} if (s.toUpperCase().startsWith('SU-SEC|') || s.toUpperCase().startsWith('SU-PAPER|')) return s.toUpperCase(); try { const j = JSON.parse(s); if (j.secure_qr_token) return String(j.secure_qr_token).toUpperCase(); return String(j.reg_no || j.regNo || j.token || s).trim(); } catch {} const m = s.match(/([0-9]{2}\/[0-9]{2}\/[A-Z0-9]+\/[A-Z]\/[0-9]+)/i); return m ? m[1].toUpperCase() : s; };
   const [report, setReport] = useState({ invigilator_name: name || '', faculty_name: '', module_code: '', module_name: '', venue: 'MAIN HALL A', exam_date: '', present_count: 0, absent_count: 0, malpractice_notes: '', general_remarks: '' });
   const [reportMessage, setReportMessage] = useState('');
   const scannerRef = useRef(null);
@@ -17,7 +17,7 @@ export default function InvigilatorPortal({ token, name }) {
   const loadSummary = () => apiRequest('/api/reports/summary', { token }).then(setSummary).catch(error => setCameraError(error.message));
 
   useEffect(() => {
-    loadSummary(); apiRequest('/api/public/catalog', { token }).then(setCatalog).catch(() => {});
+    loadSummary(); apiRequest('/api/public/catalog', { token }).then(setCatalog).catch(() => {}); setTimeout(() => startPhoneCamera(), 350);
     return () => { if (scannerRef.current) scannerRef.current.stop().catch(() => {}); };
   }, [token]);
 
@@ -28,11 +28,11 @@ export default function InvigilatorPortal({ token, name }) {
     try {
       const out = await apiRequest('/api/invigilator/verify', { token, method: 'POST', body: JSON.stringify({ qrToken: clean, venue: examPaper ? venue + ' [' + examPaper + ']' : venue, moduleCode: examPaper, manualOverride }) });
       setRes(out);
-      announceResult(Boolean(out && out.valid));
+      announceResult(Boolean(out && out.valid), out);
     } catch (error) {
       try { const cached = JSON.parse(localStorage.getItem('seeta_offline_roster') || '{}'); const hit = (cached.students || []).find(st => st.secure_qr_token === clean || (manualOverride && st.reg_no === clean.toUpperCase())); if (hit) { const ok = hit.permit_status === 1 || hit.permit_status === 2; setRes({ valid: ok, message: (ok ? 'OFFLINE VERIFIED: ' : 'OFFLINE HELD: ') + hit.security_serial, student: hit, papers: (cached.papers || []).filter(p => p.reg_no === hit.reg_no) }); announceResult(ok); } else { setRes({ valid: false, message: error.message }); announceResult(false); } } catch { setRes({ valid: false, message: error.message }); announceResult(false); }
     }
-    loadSummary(); apiRequest('/api/public/catalog', { token }).then(setCatalog).catch(() => {});
+    loadSummary(); apiRequest('/api/public/catalog', { token }).then(setCatalog).catch(() => {}); setTimeout(() => startPhoneCamera(), 350);
   };
 
   const scanImageFile = async (e) => { const file = e.target.files?.[0]; if (!file) return; setCameraError(''); try { const qr = new Html5Qrcode('qr-file-reader'); const decoded = await qr.scanFile(file, true); setQrToken(decoded); await verifyCode(decoded); } catch (err) { setCameraError('Could not read QR code from photo. Ensure QR code is clear and well-lit.'); } e.target.value = ''; };
@@ -78,7 +78,7 @@ export default function InvigilatorPortal({ token, name }) {
     try {
       const d = await apiRequest('/api/invigilator/reset-session', { token, method: 'POST' });
       setReportMessage(d.message);
-      loadSummary(); apiRequest('/api/public/catalog', { token }).then(setCatalog).catch(() => {});
+      loadSummary(); apiRequest('/api/public/catalog', { token }).then(setCatalog).catch(() => {}); setTimeout(() => startPhoneCamera(), 350);
     } catch (error) { setReportMessage(error.message); }
   };
 
