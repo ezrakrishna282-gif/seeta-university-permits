@@ -11,7 +11,7 @@ const formatPermitQrText = (st, p) => {
     'SEETA UNIVERSITY - OFFICIAL EXAM PERMIT',
     'ELIGIBILITY: ' + status,
     'STUDENT: ' + (st.full_name || ''),
-    'REG NO: ' + (st.reg_no || '') + ' | GENDER: ' + (st.gender || 'M / F'),
+    'REG NO: ' + (st.reg_no || '') + ' | GENDER: ' + (st.gender || '{previewStudent.gender || 'M / F'}'),
     'FACULTY: ' + (st.faculty_name || ''),
     'PROGRAMME: ' + (st.programme || ''),
     p ? ('EXAM: ' + p.module_code + ' - ' + p.module_name) : 'EXAM: ALL REGISTERED PAPERS',
@@ -334,7 +334,7 @@ const exportCsv = () => {
               <div style={{ display: 'grid', gap: '10px' }}>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                   <div><label style={lbl}>Full Name</label><input style={inp} value={editModal.full_name} onChange={e => setEditModal({ ...editModal, full_name: e.target.value.toUpperCase() })} required /></div>
-                  <div><label style={lbl}>Gender</label><select style={inp} value={editModal.gender || 'M / F'} onChange={e => setEditModal({ ...editModal, gender: e.target.value })}><option value="Male">Male</option><option value="Female">Female</option><option value="M / F">M / F</option></select></div>
+                  <div><label style={lbl}>Gender</label><select style={inp} value={editModal.gender || 'Male'} onChange={e => setEditModal({ ...editModal, gender: e.target.value })}><option value="Male">Male</option><option value="Female">Female</option><option value='M / F'>M / F</option></select></div>
                   <div><label style={lbl}>Faculty (Select or Type)</label><input style={inp} list="dl-fac" value={editModal.faculty_name} onChange={e => setEditModal({ ...editModal, faculty_name: e.target.value })} /></div>
                   <div><label style={lbl}>Programme (Select or Type)</label><input style={inp} list="dl-crs" value={editModal.programme} onChange={e => setEditModal({ ...editModal, programme: e.target.value })} /></div>
                   <div><label style={lbl}>Academic Year</label><input style={inp} value={editModal.academic_year || '2026/2027'} onChange={e => setEditModal({ ...editModal, academic_year: e.target.value })} /></div>
