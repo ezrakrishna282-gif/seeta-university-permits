@@ -152,7 +152,7 @@ export default function StudentPortal({ regNo, token }) {
               </table>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '18px' }}>
                 <div style={{ flex: 1 }}><div style={{ textAlign: 'center', fontWeight: '900', fontSize: '14px', marginBottom: '6px', color: bColor }}>EXAMINATION GUIDELINES</div><div style={{ fontSize: '12.5px', lineHeight: '1.55' }}>{(theme.guidelines || DEFAULT_GUIDELINES).map((g, i) => <div key={i}>{g}</div>)}</div></div>
-                <div style={{ textAlign: 'center', flexShrink: 0, width: '132px', padding: '7px', background: '#ffffff', border: '2px solid ' + bColor, borderRadius: '4px' }}><QRCodeCanvas value={${'https://' + 'seeta-university-permits' + 'about:sanitized' + encodeURIComponent(s.secure_qr_token || s.reg_no)}} size={240} marginSize={2} level="M" style={{ width: '114px', height: '114px', display: 'block', margin: '0 auto' }} /><div style={{ fontSize: '9.5px', fontWeight: '800', marginTop: '4px' }}>{s.reg_no}</div><div style={{ fontSize: '8px', color: '#15803d', fontWeight: '700' }}>SCAN TO VERIFY</div></div>
+                <div style={{ textAlign: 'center', flexShrink: 0, width: '132px', padding: '7px', background: '#ffffff', border: '2px solid ' + bColor, borderRadius: '4px' }}><QRCodeCanvas value={window.location.origin + '/?verify=' + encodeURIComponent(s.secure_qr_token || s.reg_no)} /><div style={{ fontSize: '9.5px', fontWeight: '800', marginTop: '4px' }}>{s.reg_no}</div><div style={{ fontSize: '8px', color: '#15803d', fontWeight: '700' }}>SCAN TO VERIFY</div></div>
               </div>
             </div>
           </div>
