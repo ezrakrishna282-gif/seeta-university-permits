@@ -240,8 +240,8 @@ const exportCsv = () => {
           <div style={card}>
             <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
               <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                <h3 style={{ margin: 0, fontSize: '15px', color: '#091342' }}>Candidates ({filtered.length})</h3>
-                <button type="button" onClick={() => setShowReg(v => !v)} style={{ background: '#091342', color: '#fde047', border: 0, padding: '6px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', minHeight: '32px' }}>{showReg ? 'Hide Form' : '+ Register Candidate'}</button>
+                <h3 style={{ margin: 0, fontSize: '15px', color: '#091342' }}>Saved & Registered Students ({filtered.length} of {registry.students.length})</h3>
+                <button type="button" onClick={() => setShowReg(v => !v)} style={{ background: '#091342', color: '#fde047', border: 0, padding: '6px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', minHeight: '32px' }}>{showReg ? 'Hide Form' : '+ Add / Register Student'}</button>
               </div>
               <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                 <input placeholder="Search..." value={search} onChange={e => setSearch(e.target.value)} style={{ ...inp, width: '165px', minHeight: '32px' }} />
@@ -263,24 +263,29 @@ const exportCsv = () => {
     );
   })}
 </div>
+<div style={{ overflowX: 'auto' }}>
 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
-              <thead><tr style={{ background: '#f8fafc', borderBottom: '2px solid #cbd5e1', fontSize: '11px', textTransform: 'uppercase' }}>{['Candidate', 'Programme', 'Paid', 'Status', 'Papers', 'Actions'].map(h => <th key={h} style={{ padding: '8px' }}>{h}</th>)}</tr></thead>
+              <thead><tr style={{ background: '#091342', color: '#fff', fontSize: '11px', textTransform: 'uppercase', textAlign: 'left' }}>{['Candidate & Gender', 'Faculty & Programme', 'Tuition & Progress', 'Permit Status', 'Assigned Modules', 'Manage (Add / Edit / Remove)'].map(h => <th key={h} style={{ padding: '9px 8px' }}>{h}</th>)}</tr></thead>
               <tbody>
-                {filtered.map(s => {
-                  const b = Number(s.total_fees || 1850000), p = Number(s.amount_paid || 0), pct = b > 0 ? Math.min(100, Math.round((p / b) * 100)) : 100;
+                {filtered.length === 0 ? (
+                  <tr><td colSpan={6} style={{ padding: '18px', textAlign: 'center', color: '#64748b' }}>No students match the current filter. Click <b>+ Add / Register Student</b> above to add candidates.</td></tr>
+                ) : filtered.map(s => {
+                  const b = Number(s.total_fees || 1850000), p = Number(s.amount_paid || 0), bal = Math.max(0, b - p), pct = b > 0 ? Math.min(100, Math.round((p / b) * 100)) : 100;
+                  const stPapers = registry.papers.filter(x => x.reg_no === s.reg_no);
                   return (
-                    <tr key={s.reg_no} style={{ borderBottom: '1px solid #e2e8f0' }}>
-                      <td style={{ padding: '8px' }}><div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>{s.photo_url ? <img src={assetUrl(s.photo_url)} alt="" style={{ width: '36px', height: '40px', objectFit: 'cover', borderRadius: '4px' }} /> : <div style={{ width: '36px', height: '40px', background: '#f1f5f9', borderRadius: '4px', fontSize: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>N/A</div>}<div><b>{s.full_name}</b><br /><small>{s.reg_no} • {s.gender || 'M / F'}</small></div></div></td>
-                      <td style={{ padding: '8px' }}>{s.programme}<br /><small style={{ color: '#64748b' }}>{s.faculty_name}</small></td>
-                      <td style={{ padding: '8px' }}><b>{pct}%</b> ({p.toLocaleString()})</td>
-                      <td style={{ padding: '8px' }}><span style={{ padding: '3px 8px', borderRadius: '99px', fontSize: '11px', fontWeight: '700', background: s.permit_status === 2 ? '#fef9c3' : s.permit_status === 1 ? '#dcfce7' : '#fee2e2', color: s.permit_status === 2 ? '#854d0e' : s.permit_status === 1 ? '#166534' : '#991b1b' }}>{s.permit_status === 2 ? 'OVERRIDE' : s.permit_status === 1 ? 'CLEARED' : 'HELD'}</span></td>
-                      <td style={{ padding: '8px' }}>{registry.papers.filter(x => x.reg_no === s.reg_no).map(x => <div key={x.id}><b>{x.module_code}</b> ({x.venue})</div>)}</td>
-                      <td style={{ padding: '8px' }}><div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}><button onClick={() => setPreviewStudent(s)} style={{ background: '#091342', color: '#fff', border: 0, padding: '4px 8px', borderRadius: '4px', fontSize: '11px', minHeight: '26px' }}>Permit</button><button onClick={() => { setConfirmEdit(false); setEditModal({ ...s }); }} style={{ background: '#e2e8f0', border: 0, padding: '4px 8px', borderRadius: '4px', fontSize: '11px', minHeight: '26px' }}>Edit</button><button onClick={async () => { const nx = s.permit_status === 1 ? 0 : 1; await apiRequest('/api/admin/students/' + encodeURIComponent(s.reg_no), { token, method: 'PUT', body: JSON.stringify({ ...s, permit_status: nx, fees_cleared: nx, has_hold: nx === 0 ? 1 : 0 }) }); load(); }} style={{ background: s.permit_status === 0 ? '#16a34a' : '#dc2626', color: '#fff', border: 0, padding: '4px 8px', borderRadius: '4px', fontSize: '11px', minHeight: '26px' }}>{s.permit_status === 0 ? 'Clear' : 'Hold'}</button></div></td>
+                    <tr key={s.reg_no} style={{ borderBottom: '1px solid #e2e8f0', background: '#fff' }}>
+                      <td style={{ padding: '8px' }}><div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>{s.photo_url ? <img src={assetUrl(s.photo_url)} alt="" style={{ width: '40px', height: '46px', objectFit: 'cover', borderRadius: '4px', border: '1.5px solid #091342' }} /> : <div style={{ width: '40px', height: '46px', background: '#f1f5f9', borderRadius: '4px', border: '1px dashed #94a3b8', fontSize: '9px', fontWeight: '700', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>NO PHOTO</div>}<div><b style={{ color: '#091342' }}>{s.full_name}</b><br /><small style={{ fontWeight: '700', color: '#334155' }}>{s.reg_no}</small><br /><span style={{ fontSize: '10px', background: '#eff6ff', color: '#1e3a8a', padding: '1px 6px', borderRadius: '4px', fontWeight: '700' }}>{s.gender || 'Male'}</span></div></div></td>
+                      <td style={{ padding: '8px' }}><b>{s.programme}</b><br /><small style={{ color: '#475569' }}>{s.faculty_name}</small><br /><small style={{ color: '#64748b' }}>{s.academic_year || '2026/2027'} • {s.year_of_study || 'Year 1'}</small></td>
+                      <td style={{ padding: '8px', minWidth: '145px' }}><div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', marginBottom: '3px' }}><b>{pct}% Paid</b><span>UGX {p.toLocaleString()}</span></div><div style={{ width: '100%', height: '6px', background: '#e2e8f0', borderRadius: '99px', overflow: 'hidden' }}><div style={{ width: pct + '%', height: '100%', background: pct >= 60 ? '#16a34a' : '#dc2626' }} /></div><small style={{ color: bal > 0 ? '#dc2626' : '#15803d', fontWeight: '700' }}>Bal: UGX {bal.toLocaleString()}</small></td>
+                      <td style={{ padding: '8px' }}><span style={{ padding: '4px 9px', borderRadius: '99px', fontSize: '11px', fontWeight: '800', background: s.permit_status === 2 ? '#fef9c3' : s.permit_status === 1 ? '#dcfce7' : '#fee2e2', color: s.permit_status === 2 ? '#854d0e' : s.permit_status === 1 ? '#166534' : '#991b1b' }}>{s.permit_status === 2 ? 'OVERRIDE' : s.permit_status === 1 ? 'CLEARED' : 'HELD'}</span></td>
+                      <td style={{ padding: '8px' }}>{stPapers.length === 0 ? <small style={{ color: '#94a3b8' }}>No papers yet</small> : stPapers.map(x => <div key={x.id} style={{ fontSize: '11.5px', marginBottom: '2px' }}><b>{x.module_code}</b> - {x.module_name} <small style={{ color: '#475569' }}>({String(x.exam_date || '').slice(0, 10)} | {x.venue})</small></div>)}</td>
+                      <td style={{ padding: '8px' }}><div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}><button onClick={() => setPreviewStudent(s)} style={{ background: '#091342', color: '#fff', border: 0, padding: '5px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: '700', minHeight: '28px', cursor: 'pointer' }}>Permit</button><button onClick={() => { setConfirmEdit(false); setEditModal({ ...s }); }} style={{ background: '#e2e8f0', color: '#0f172a', border: 0, padding: '5px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: '700', minHeight: '28px', cursor: 'pointer' }}>Edit</button><button onClick={async () => { const nx = s.permit_status === 1 ? 0 : 1; await apiRequest('/api/admin/students/' + encodeURIComponent(s.reg_no), { token, method: 'PUT', body: JSON.stringify({ ...s, permit_status: nx, fees_cleared: nx, has_hold: nx === 0 ? 1 : 0 }) }); load(); }} style={{ background: s.permit_status === 0 ? '#16a34a' : '#f59e0b', color: '#fff', border: 0, padding: '5px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: '700', minHeight: '28px', cursor: 'pointer' }}>{s.permit_status === 0 ? 'Clear' : 'Hold'}</button><button onClick={async () => { if (!window.confirm('Remove ' + s.full_name + ' (' + s.reg_no + ') from saved students?')) return; await apiRequest('/api/admin/students/' + encodeURIComponent(s.reg_no), { token, method: 'DELETE' }); setMsg('Removed ' + s.full_name + ' from saved students.'); load(); }} style={{ background: '#dc2626', color: '#fff', border: 0, padding: '5px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: '700', minHeight: '28px', cursor: 'pointer' }}>Remove</button></div></td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
+</div>
           </div>
         </div>
       )}
