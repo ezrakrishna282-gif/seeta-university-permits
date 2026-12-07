@@ -44,7 +44,7 @@ const downloadPermitFile = async (student, papers, theme) => {
   ctx.font = '17px Arial';
   ctx.fillText('Full Name:  ' + (student.full_name || ''), 64, 320);
   ctx.fillText('REG Number:  ' + (student.reg_no || ''), 560, 320);
-  ctx.fillText('Gender:  ' + (student.gender || '{s.gender || 'M / F'}'), 980, 320);
+  ctx.fillText('Gender:  ' + (student.gender || 'M / F'), 980, 320);
   ctx.textAlign = 'center'; ctx.font = 'bold 19px Arial'; ctx.fillText('REGISTERED MODULES', 640, 362);
   const tblX = 64, tblW = 1152;
   ctx.fillStyle = 'rgba(0,0,0,0.04)'; ctx.fillRect(tblX, 376, tblW, 38);
@@ -97,7 +97,7 @@ const formatPermitQrText = (st, p) => {
     'SEETA UNIVERSITY - OFFICIAL EXAM PERMIT',
     'ELIGIBILITY: ' + status,
     'STUDENT: ' + (st.full_name || ''),
-    'REG NO: ' + (st.reg_no || '') + ' | GENDER: ' + (st.gender || '{s.gender || 'M / F'}'),
+    'REG NO: ' + (st.reg_no || '') + ' | GENDER: ' + (st.gender || 'M / F'),
     'FACULTY: ' + (st.faculty_name || ''),
     'PROGRAMME: ' + (st.programme || ''),
     p ? ('EXAM: ' + p.module_code + ' - ' + p.module_name) : 'EXAM: ALL REGISTERED PAPERS',
@@ -161,7 +161,7 @@ export default function StudentPortal({ regNo, token }) {
                 <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1.3fr 0.6fr', gap: '8px 16px', fontSize: '14px' }}>
                   <div><strong>Full Name:</strong> {s.full_name}</div>
                   <div><strong>REG Number:</strong> {s.reg_no}</div>
-                  <div><strong>Gender:</strong> {s.gender || '{s.gender || 'M / F'}'}</div>
+                  <div><strong>Gender:</strong> {s.gender || 'M / F'}</div>
                 </div>
               </div>
               <div style={{ textAlign: 'center', fontWeight: '900', fontSize: '14.5px', marginBottom: '6px', color: bColor }}>REGISTERED MODULES</div>

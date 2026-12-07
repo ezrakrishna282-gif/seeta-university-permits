@@ -11,7 +11,7 @@ const formatPermitQrText = (st, p) => {
     'SEETA UNIVERSITY - OFFICIAL EXAM PERMIT',
     'ELIGIBILITY: ' + status,
     'STUDENT: ' + (st.full_name || ''),
-    'REG NO: ' + (st.reg_no || '') + ' | GENDER: ' + (st.gender || '{previewStudent.gender || 'M / F'}'),
+    'REG NO: ' + (st.reg_no || '') + ' | GENDER: ' + (st.gender || 'M / F'),
     'FACULTY: ' + (st.faculty_name || ''),
     'PROGRAMME: ' + (st.programme || ''),
     p ? ('EXAM: ' + p.module_code + ' - ' + p.module_name) : 'EXAM: ALL REGISTERED PAPERS',
