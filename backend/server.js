@@ -49,20 +49,34 @@ app.get('/api/public/verify-permit', async (req,res) => {
   const raw = String(req.query.token || '').trim().toUpperCase();
   if(!raw) return res.status(400).json({valid:false, error:'Missing verification token.'});
   const parts = raw.split('|');
-  const regNo = parts[0]==='SU-SEC' && parts[1] ? parts[1] : raw;
+  const isPaper = parts[0]==='SU-PAPER';
+  const regNo = (parts[0]==='SU-SEC' || isPaper) && parts[1] ? parts[1] : raw;
   const [rows] = await pool.query('SELECT * FROM su_students WHERE UPPER(reg_no)=?', [regNo]);
-  if(!rows.length) return res.status(404).json({valid:false, error:'No official Seeta University record found for this QR code.'});
+  if(!rows.length) return res.status(404).json({valid:false, error:'No official Seeta University record found.'});
   const st = rows[0];
-  const expected = buildSecureQrToken(st);
-  if(parts[0]==='SU-SEC' && expected !== raw) return res.status(403).json({valid:false, error:'FORGED OR ALTERED QR SIGNATURE DETECTED.'});
-  const [papers] = await pool.query('SELECT * FROM su_student_papers WHERE UPPER(reg_no)=? ORDER BY exam_date', [st.reg_no]);
+  const [rawPapers] = await pool.query('SELECT * FROM su_student_papers WHERE UPPER(reg_no)=? ORDER BY exam_date', [st.reg_no]);
+  const today = todayEAT();
+  const papers = rawPapers.map(p => {
+    const dt = String(p.exam_date || '').slice(0, 10);
+    return { ...p, paper_qr_token: buildPaperQrToken(st, p), is_expired: Boolean(dt && dt < today) };
+  });
+  let targetPaper = null;
+  if(isPaper){
+    targetPaper = papers.find(p => String(p.id)===parts[2] || String(p.module_code).toUpperCase()===parts[3]);
+    if(!targetPaper || buildPaperQrToken(st, targetPaper) !== raw) return res.status(403).json({valid:false, error:'FORGED OR INVALID EXAM PAPER QR SIGNATURE.'});
+    if(targetPaper.is_expired) return res.json({ valid: false, outOfService: true, error: `OUT OF SERVICE — ${targetPaper.module_code} exam date (${String(targetPaper.exam_date).slice(0,10)}) has passed.`, student: { ...st, security_serial: buildSecuritySerial(st) }, papers: [targetPaper] });
+  } else if(parts[0]==='SU-SEC' && buildSecureQrToken(st) !== raw) {
+    return res.status(403).json({valid:false, error:'FORGED OR ALTERED QR SIGNATURE DETECTED.'});
+  }
+  const allExpired = papers.length > 0 && papers.every(p => p.is_expired);
+  if(allExpired) return res.json({ valid: false, outOfService: true, error: 'OUT OF SERVICE — All scheduled examination dates on this permit have passed.', student: { ...st, security_serial: buildSecuritySerial(st) }, papers });
   const eligible = st.permit_status===1 || st.permit_status===2;
   res.json({
     valid: true,
     eligible,
-    statusLabel: st.permit_status===2 ? 'SPECIAL OVERRIDE PERMIT' : eligible ? 'ELIGIBLE — CLEARED FOR EXAMS' : 'NOT ELIGIBLE / PERMIT HELD',
+    statusLabel: targetPaper ? `${targetPaper.module_code} — ${eligible ? 'ELIGIBLE FOR EXAM' : 'PERMIT HELD'}` : (st.permit_status===2 ? 'SPECIAL OVERRIDE PERMIT' : eligible ? 'ELIGIBLE — CLEARED FOR EXAMS' : 'NOT ELIGIBLE / PERMIT HELD'),
     student: { reg_no: st.reg_no, full_name: st.full_name, faculty_name: st.faculty_name, programme: st.programme, trimester: st.trimester, year_of_study: st.year_of_study, academic_year: st.academic_year || '2026/2027', gender: st.gender || 'M / F', photo_url: st.photo_url, permit_status: st.permit_status, security_serial: buildSecuritySerial(st) },
-    papers
+    papers: targetPaper ? [targetPaper] : papers
   });
 });
 app.get('/api/health', async (req,res) => { try { await pool.query('SELECT 1'); res.json({status:'OK'}); } catch(e){res.status(500).json({error:e.message});} });

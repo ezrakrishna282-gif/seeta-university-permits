@@ -12,7 +12,7 @@ const speakPublicVerify = (d) => {
       window.speechSynthesis.cancel();
       const text = d?.valid
         ? (d.eligible ? `Valid permit for ${d.student?.full_name || 'student'}` : `Permit held for ${d.student?.full_name || 'student'}`)
-        : 'Invalid permit';
+        : (d?.outOfService ? 'Out of service, exam date has passed' : 'Invalid permit');
       window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
     }
   } catch {}
