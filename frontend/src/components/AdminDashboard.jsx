@@ -28,7 +28,7 @@ export default function AdminDashboard({ token }) {
   const [showReg, setShowReg] = useState(false);
   const [showTheme, setShowTheme] = useState(false);
   const [confirmEdit, setConfirmEdit] = useState(false);
-  const [batchStudents, setBatchStudents] = useState([{ reg_no: '', full_name: '', amount_paid: 1850000, photo_url: '', _prev: '' }]); const [student, setStudent] = useState({ reg_no: '', full_name: '', faculty_name: '', programme: 'BSc. Software Engineering', total_fees: 1850000, amount_paid: 1850000, photo_url: '', trimester: 'Trimester I', year_of_study: 'Year 1', quick_module_code: '', quick_module_name: '', quick_lecturer: '', quick_invigilator: '', quick_venue: 'MAIN HALL A' });
+  const [batchStudents, setBatchStudents] = useState([{ reg_no: '', full_name: '', amount_paid: 1850000, gender: 'Male', photo_url: '', _prev: '' }]); const [student, setStudent] = useState({ reg_no: '', full_name: '', faculty_name: '', programme: 'BSc. Software Engineering', total_fees: 1850000, amount_paid: 1850000, photo_url: '', trimester: 'Trimester I', year_of_study: 'Year 1', quick_module_code: '', quick_module_name: '', quick_lecturer: '', quick_invigilator: '', quick_venue: 'MAIN HALL A' });
   const [faculty, setFaculty] = useState({ faculty_name: '', dean_name: '' });
   const [lecturer, setLecturer] = useState({ lecturer_name: '', faculty_name: '', courses_assigned: '' });
   const [invigForm, setInvigForm] = useState({ full_name: '', username: '', password: '', security_pin: '8888' });
@@ -104,10 +104,10 @@ const saveBatchStudents = async (e) => {
   const valid = batchStudents.filter(r => r.reg_no && r.full_name);
   if (!valid.length) return;
   for (const row of valid) {
-    await apiRequest('/api/admin/students', { token, method: 'POST', body: JSON.stringify({ ...student, reg_no: row.reg_no, full_name: row.full_name, amount_paid: row.amount_paid, photo_url: row.photo_url }) });
+    await apiRequest('/api/admin/students', { token, method: 'POST', body: JSON.stringify({ ...student, reg_no: row.reg_no, full_name: row.full_name, gender: row.gender || 'Male', amount_paid: row.amount_paid, photo_url: row.photo_url }) });
   }
   setMsg(valid.length + ' candidate(s) registered and permits issued.');
-  setBatchStudents([{ reg_no: '', full_name: '', amount_paid: 1850000, photo_url: '', _prev: '' }]);
+  setBatchStudents([{ reg_no: '', full_name: '', amount_paid: 1850000, gender: 'Male', photo_url: '', _prev: '' }]);
   setShowReg(false);
   load();
 };
@@ -182,7 +182,7 @@ const exportCsv = () => {
                   <small style={{ color: '#64748b' }}>Set shared Faculty, Programme &amp; Exam Paper once, then add multiple student rows below.</small>
                 </div>
                 <div style={{ display: 'flex', gap: '6px' }}>
-                  <button type="button" onClick={() => setBatchStudents([...batchStudents, { reg_no: '', full_name: '', amount_paid: student.total_fees || 1850000, photo_url: '', _prev: '' }])} style={{ background: '#0f766e', color: '#fff', border: 0, padding: '6px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', minHeight: '32px' }}>+ Add Student Row</button>
+                  <button type="button" onClick={() => setBatchStudents([...batchStudents, { reg_no: '', full_name: '', amount_paid: student.total_fees || 1850000, gender: 'Male', photo_url: '', _prev: '' }])} style={{ background: '#0f766e', color: '#fff', border: 0, padding: '6px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', minHeight: '32px' }}>+ Add Student Row</button>
                   <button type="button" onClick={() => setShowReg(false)} style={{ background: '#f1f5f9', border: 0, padding: '6px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', minHeight: '32px' }}>Close</button>
                 </div>
               </div>
