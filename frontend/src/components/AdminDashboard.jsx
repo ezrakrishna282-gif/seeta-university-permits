@@ -55,6 +55,43 @@ const uploadPhoto = async (e, setter, obj) => {
   setter({ ...obj, photo_url: dataUrl, _prev: dataUrl });
   setMsg('Student passport photo attached permanently.');
 };
+const uploadRowPhoto = async (e, idx) => {
+  const f = e.target.files?.[0]; if (!f) return;
+  const dataUrl = await compressToDataUrl(f);
+  setBatchStudents(bs => bs.map((r, j) => j === idx ? { ...r, photo_url: dataUrl, _prev: dataUrl } : r));
+};
+const applyPolicy = async (phaseName, minPercent) => {
+  try { const r = await apiRequest('/api/admin/policy', { token, method: 'POST', body: JSON.stringify({ phaseName, minPercent: Number(minPercent) }) }); if (r.policy) setFeePolicy(r.policy); setMsg(r.message); load(); } catch (e) { setMsg(e.message); }
+};
+const payWebhook = async () => {
+  const reg_no = prompt('Student Reg No:'); if (!reg_no) return;
+  const amount = Number(prompt('Payment UGX:') || 0); if (!amount) return;
+  const provider = prompt('Channel (SCHOOLPAY / MTN MOMO / BANK):', 'SCHOOLPAY') || 'SCHOOLPAY';
+  try { const r = await apiRequest('/api/finance/payment-webhook', { token, method: 'POST', body: JSON.stringify({ reg_no, amount, provider }) }); setMsg(r.message); load(); } catch (e) { setMsg(e.message); }
+};
+const saveBulkModules = async (e) => {
+  e.preventDefault();
+  const valid = bulkMods.filter(m => m.module_code && m.module_name);
+  if (!valid.length) return;
+  for (const row of valid) {
+    await apiRequest('/api/admin/modules', { token, method: 'POST', body: JSON.stringify({ faculty_name: module.faculty_name, course_name: module.course_name, ...row }) });
+  }
+  setMsg(valid.length + ' module(s) saved and added to dropdowns.');
+  setBulkMods([{ module_code: '', module_name: '', lecturer_name: '', invigilator_name: '', exam_date: '', exam_time: '09:00 AM - 12:00 PM', venue: 'MAIN HALL A' }]);
+  load();
+};
+const saveBatchStudents = async (e) => {
+  e.preventDefault();
+  const valid = batchStudents.filter(r => r.reg_no && r.full_name);
+  if (!valid.length) return;
+  for (const row of valid) {
+    await apiRequest('/api/admin/students', { token, method: 'POST', body: JSON.stringify({ ...student, reg_no: row.reg_no, full_name: row.full_name, amount_paid: row.amount_paid, photo_url: row.photo_url }) });
+  }
+  setMsg(valid.length + ' candidate(s) registered and permits issued.');
+  setBatchStudents([{ reg_no: '', full_name: '', amount_paid: 1850000, photo_url: '', _prev: '' }]);
+  setShowReg(false);
+  load();
+};
 const exportCsv = () => {
     const rows = [['Reg No', 'Name', 'Faculty', 'Course', 'Billed', 'Paid', 'Status'].join(','), ...registry.students.map(s => [s.reg_no, JSON.stringify(s.full_name || ''), JSON.stringify(s.faculty_name || ''), JSON.stringify(s.programme || ''), s.total_fees, s.amount_paid, s.permit_status].join(','))];
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' })); a.download = 'Seeta-Senate-Report.csv'; a.click();
