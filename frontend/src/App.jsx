@@ -64,28 +64,6 @@ useEffect(() => {
   const Watermark = () => (
     <img src="./seeta.logo.png" alt="" style={{ position: 'fixed', top: '54%', left: '50%', transform: 'translate(-50%, -50%)', width: '430px', height: '430px', objectFit: 'contain', opacity: 0.05, pointerEvents: 'none', zIndex: 0 }} />
   );
-    if (auth) {
-    return (
-      <div style={{ minHeight: '100vh', background: '#f1f5f9', fontFamily: 'Segoe UI, Arial, sans-serif', position: 'relative' }}>
-        <Watermark />
-        <header className="no-print" style={{ background: '#091342', color: '#fff', padding: '12px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', borderBottom: '4px solid #b59a3a', position: 'relative', zIndex: 2 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <img src="./seeta.logo.png" alt="Seeta University" style={{ width: '44px', height: '44px', background: '#fff', borderRadius: '50%', padding: '3px', objectFit: 'contain' }} />
-            <div>
-              <div style={{ fontWeight: '900', fontSize: '16px', letterSpacing: '0.4px' }}>SEETA UNIVERSITY</div>
-              <small style={{ color: '#fde047', fontWeight: '700' }}>{auth.role} PORTAL • Welcome, {auth.name || auth.username}</small>
-            </div>
-          </div>
-          <button onClick={() => setAuth(null)} style={{ background: '#dc2626', color: '#fff', border: 0, padding: '8px 16px', borderRadius: '6px', fontWeight: '800', cursor: 'pointer', minHeight: '36px' }}>Sign Out</button>
-        </header>
-        <main style={{ maxWidth: '1220px', margin: '0 auto', padding: '18px 14px', position: 'relative', zIndex: 1 }}>
-          {auth.role === 'STUDENT' && <StudentPortal token={auth.token} />}
-          {auth.role === 'ADMIN' && <AdminDashboard token={auth.token} />}
-          {auth.role === 'INVIGILATOR' && <InvigilatorPortal token={auth.token} name={auth.name || auth.username} />}
-        </main>
-      </div>
-    );
-  }
   if (showSplash) return (<div style={{position:'fixed',inset:0,background:'linear-gradient(135deg,#060d2e,#142878)',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',color:'#fff',fontFamily:'Segoe UI,sans-serif',zIndex:9999}}><img src='./seeta.logo.png' alt='Seeta University' style={{width:125,height:125,objectFit:'contain',background:'#fff',borderRadius:'50%',padding:10,boxShadow:'0 12px 35px rgba(0,0,0,0.45)',marginBottom:20}}/><div style={{fontSize:26,fontWeight:900,letterSpacing:1}}>SEETA UNIVERSITY</div><div style={{fontSize:13,color:'#fde047',fontWeight:700,marginTop:4}}>EXAMINATION PERMIT VERIFICATION SYSTEM</div><div style={{width:180,height:4,background:'rgba(255,255,255,0.2)',borderRadius:99,overflow:'hidden',marginTop:22}}><div style={{width:'100%',height:'100%',background:'#d4af37'}}/></div></div>); if (auth) {
     return (
       <div style={{ minHeight: '100vh', background: '#f0f4f8', position: 'relative' }}>
