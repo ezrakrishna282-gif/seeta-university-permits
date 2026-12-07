@@ -172,7 +172,21 @@ const exportCsv = () => {
                 <select value={stFilter} onChange={e => setStFilter(e.target.value)} style={{ ...inp, width: '120px', minHeight: '32px' }}><option value="ALL">All Status</option><option value="CLEARED">Cleared</option><option value="HELD">Held</option></select>
               </div>
             </div>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(210px,1fr))', gap: '8px', marginBottom: '12px' }}>
+  {[...new Set(registry.students.map(s => s.faculty_name || 'Unassigned Faculty'))].map(fn => {
+    const grp = registry.students.filter(s => (s.faculty_name || 'Unassigned Faculty') === fn);
+    const clr = grp.filter(s => s.permit_status > 0).length;
+    const paidSum = grp.reduce((a, x) => a + Number(x.amount_paid || 0), 0);
+    return (
+      <div key={fn} onClick={() => setFacFilter(facFilter === fn ? '' : fn)} style={{ padding: '10px 12px', borderRadius: '8px', border: facFilter === fn ? '2px solid #091342' : '1px solid #cbd5e1', background: facFilter === fn ? '#eff6ff' : '#f8fafc', cursor: 'pointer' }}>
+        <div style={{ fontSize: '12px', fontWeight: '800', color: '#091342' }}>{fn}</div>
+        <div style={{ fontSize: '11px', color: '#475569', marginTop: '3px' }}>Students: <b>{grp.length}</b> • Cleared: <b style={{ color: '#16a34a' }}>{clr}</b> • Held: <b style={{ color: '#dc2626' }}>{grp.length - clr}</b></div>
+        <div style={{ fontSize: '11px', fontWeight: '700', color: '#0f766e', marginTop: '2px' }}>Paid: UGX {paidSum.toLocaleString()}</div>
+      </div>
+    );
+  })}
+</div>
+<table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
               <thead><tr style={{ background: '#f8fafc', borderBottom: '2px solid #cbd5e1', fontSize: '11px', textTransform: 'uppercase' }}>{['Candidate', 'Programme', 'Paid', 'Status', 'Papers', 'Actions'].map(h => <th key={h} style={{ padding: '8px' }}>{h}</th>)}</tr></thead>
               <tbody>
                 {filtered.map(s => {
