@@ -4,6 +4,14 @@ import AdminDashboard from './components/AdminDashboard';
 import InvigilatorPortal from './components/InvigilatorPortal';
 import { apiRequest, assetUrl } from './api';
 
+class SafeBoundary extends React.Component {
+  constructor(p) { super(p); this.state = { err: null }; }
+  static getDerivedStateFromError(err) { return { err }; }
+  render() {
+    if (this.state.err) return <div style={{ padding: '24px', margin: '20px auto', maxWidth: '540px', background: '#fee2e2', border: '2px solid #dc2626', borderRadius: '10px', color: '#991b1b', fontFamily: 'Segoe UI, sans-serif' }}><h3 style={{ marginTop: 0 }}>Panel Recovery</h3><p>{String(this.state.err.message || this.state.err)}</p><button onClick={() => this.setState({ err: null })} style={{ padding: '8px 16px', background: '#091342', color: '#fff', border: 0, borderRadius: '6px', fontWeight: 'bold' }}>Reload Panel</button></div>;
+    return this.props.children;
+  }
+}
 export default function App() { const [showSplash, setShowSplash] = React.useState(true); React.useEffect(() => { const t = setTimeout(() => setShowSplash(false), 400); return () => clearTimeout(t); }, []);
   const [auth, setAuth] = useState(null);
 const speakPublicVerify = (d) => {
@@ -76,7 +84,7 @@ useEffect(() => {
           <button onClick={() => setAuth(null)} style={{ padding: '8px 16px', background: '#dc2626', color: '#fff', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: 'pointer' }}>Sign Out</button>
         </nav>
         <div style={{ position: 'relative', zIndex: 1, maxWidth: '1120px', margin: '25px auto', padding: '0 20px' }}>
-          {auth.role === 'ADMIN' && <AdminDashboard token={auth.token} />}
+          <SafeBoundary>{auth.role === 'ADMIN' && <AdminDashboard token={auth.token} />}{auth.role === 'INVIGILATOR' && <InvigilatorPortal token={auth.token} name={auth.name} />}{auth.role === 'STUDENT' && <StudentPortal regNo={auth.regNo} token={auth.token} />}</SafeBoundary>
           {auth.role === 'INVIGILATOR' && <InvigilatorPortal token={auth.token} name={auth.name} />}
           {auth.role === 'STUDENT' && <StudentPortal regNo={auth.regNo} token={auth.token} />}
         </div>

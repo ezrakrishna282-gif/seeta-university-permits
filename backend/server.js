@@ -30,7 +30,7 @@ const SECRET = process.env.QR_SECRET_KEY || 'seeta_uni_super_secret_2026';
     "CREATE TABLE IF NOT EXISTS su_faculties (faculty_id INT AUTO_INCREMENT PRIMARY KEY, faculty_name VARCHAR(150) UNIQUE NOT NULL, dean_name VARCHAR(120) DEFAULT '')",
     "CREATE TABLE IF NOT EXISTS su_lecturers (lecturer_id INT AUTO_INCREMENT PRIMARY KEY, lecturer_name VARCHAR(120) NOT NULL, faculty_name VARCHAR(150) NOT NULL, email VARCHAR(120) DEFAULT '')",
     "CREATE TABLE IF NOT EXISTS su_modules (module_id INT AUTO_INCREMENT PRIMARY KEY, faculty_name VARCHAR(150), course_name VARCHAR(150), module_code VARCHAR(30), module_name VARCHAR(150), lecturer_name VARCHAR(120), invigilator_name VARCHAR(120), exam_date DATE, exam_time VARCHAR(40), venue VARCHAR(100), paper_type VARCHAR(20) DEFAULT 'NORMAL')",
-    "CREATE TABLE IF NOT EXISTS su_students (reg_no VARCHAR(30) PRIMARY KEY, full_name VARCHAR(100) NOT NULL, email VARCHAR(120) DEFAULT '', faculty_name VARCHAR(150) DEFAULT 'Faculty of Engineering and Technology', programme VARCHAR(120) DEFAULT 'BSc. Software Engineering', fees_cleared TINYINT DEFAULT 1, course_registered TINYINT DEFAULT 1, has_hold TINYINT DEFAULT 0, permit_status TINYINT DEFAULT 1, attended_exam TINYINT DEFAULT 0, total_fees DECIMAL(12,2) DEFAULT 1850000, amount_paid DECIMAL(12,2) DEFAULT 1850000, photo_url TEXT, custom_password VARCHAR(100) DEFAULT NULL, trimester VARCHAR(40) DEFAULT 'Trimester I', year_of_study VARCHAR(30) DEFAULT 'Year 1', course_duration VARCHAR(30) DEFAULT '3 Years', year_joined VARCHAR(15) DEFAULT '2025')",
+    "CREATE TABLE IF NOT EXISTS su_students (reg_no VARCHAR(30) PRIMARY KEY, full_name VARCHAR(100) NOT NULL, email VARCHAR(120) DEFAULT '', faculty_name VARCHAR(150) DEFAULT 'Faculty of Engineering and Technology', programme VARCHAR(120) DEFAULT 'BSc. Software Engineering', fees_cleared TINYINT DEFAULT 1, course_registered TINYINT DEFAULT 1, has_hold TINYINT DEFAULT 0, permit_status TINYINT DEFAULT 1, attended_exam TINYINT DEFAULT 0, total_fees DECIMAL(12,2) DEFAULT 1850000, amount_paid DECIMAL(12,2) DEFAULT 1850000, photo_url LONGTEXT, custom_password VARCHAR(100) DEFAULT NULL, trimester VARCHAR(40) DEFAULT 'Trimester I', year_of_study VARCHAR(30) DEFAULT 'Year 1', course_duration VARCHAR(30) DEFAULT '3 Years', year_joined VARCHAR(15) DEFAULT '2025')",
     "CREATE TABLE IF NOT EXISTS su_student_papers (id INT AUTO_INCREMENT PRIMARY KEY, reg_no VARCHAR(30) NOT NULL, faculty_name VARCHAR(150), course_name VARCHAR(150), module_code VARCHAR(30), module_name VARCHAR(150), lecturer_name VARCHAR(120), invigilator_name VARCHAR(120), exam_date DATE, exam_time VARCHAR(40), venue VARCHAR(100), paper_type VARCHAR(20) DEFAULT 'NORMAL')",
     "CREATE TABLE IF NOT EXISTS su_exam_reports (report_id INT AUTO_INCREMENT PRIMARY KEY, invigilator_name VARCHAR(120), faculty_name VARCHAR(150), module_code VARCHAR(30), module_name VARCHAR(150), venue VARCHAR(100), exam_date DATE, present_count INT DEFAULT 0, absent_count INT DEFAULT 0, malpractice_notes TEXT, general_remarks TEXT, submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)",
     "CREATE TABLE IF NOT EXISTS su_audit_logs (log_id INT AUTO_INCREMENT PRIMARY KEY, reg_no VARCHAR(30), qr_token VARCHAR(100), result VARCHAR(30), venue VARCHAR(100), scan_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
@@ -143,6 +143,16 @@ app.get('/api/admin/registry', async (req,res) => {
   const seenF=new Set(facRows.map(f=>f.faculty_name));
   const faculties=[...facRows,...extraFac.filter(r=>!seenF.has(r.faculty_name)).map((r,idx)=>({faculty_id:9000+idx,faculty_name:r.faculty_name,dean_name:''}))];
   res.json({faculties,lecturers,invigilators,modules,students,papers,reports});
+});
+app.use('/api/admin', (req, res, next) => {
+  const hdr = String(req.headers.authorization || '');
+  const tok = hdr.startsWith('Bearer ') ? hdr.slice(7).trim() : '';
+  if (!tok || tok === 'offline-admin-token') return next();
+  try {
+    const p = JSON.parse(Buffer.from(tok.split('.')[1] || '', 'base64url').toString('utf8'));
+    if (p.role && p.role !== 'ADMIN') return res.status(403).json({ error: 'Admin privileges required.' });
+  } catch {}
+  next();
 });
 app.get('/api/admin/students', async (req,res) => { const [rows]=await pool.query('SELECT * FROM su_students ORDER BY full_name'); res.json(rows); });
 
