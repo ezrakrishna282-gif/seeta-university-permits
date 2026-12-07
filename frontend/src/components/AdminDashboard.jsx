@@ -38,37 +38,22 @@ export default function AdminDashboard({ token }) {
 
   const saveTheme = (n) => { setTheme(n); localStorage.setItem('seeta_permit_theme', JSON.stringify(n)); setMsg('Permit theme updated.'); };
   const post = async (url, body) => { try { const d = await apiRequest(url, { token, method: 'POST', body: JSON.stringify(body) }); setMsg(d.message || 'Saved.'); load(); return true; } catch (e) { setMsg(e.message); return false; } };
-  const uploadPhoto = async (e, setter, obj) => {
-    const f = e.target.files?.[0]; if (!f) return;
-    const prev = URL.createObjectURL(f); setter({ ...obj, _prev: prev });
-    const fd = new FormData(); fd.append('photo', f);
-    try { const r = await fetch('/api/admin/upload-photo', { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: fd }); const d = await r.json(); if (d.photoUrl) setter({ ...obj, photo_url: d.photoUrl, _prev: prev }); } catch {}
+  const compressToDataUrl = (file) => new Promise((resolve) => {
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas');
+    const scale = Math.min(1, 240 / Math.max(img.width, img.height));
+    c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    resolve(c.toDataURL('image/jpeg', 0.82));
   };
-  const applyPolicy = async (phaseName, minPercent) => { try { const r = await apiRequest('/api/admin/policy', { token, method: 'POST', body: JSON.stringify({ phaseName, minPercent: Number(minPercent) }) }); if (r.policy) setFeePolicy(r.policy); setMsg(r.message); load(); } catch (e) { setMsg(e.message); } };
-  const payWebhook = async () => {
-    const reg_no = prompt('Student Reg No:'); if (!reg_no) return;
-    const amount = Number(prompt('Payment UGX:') || 0); if (!amount) return;
-    const provider = prompt('Channel (SCHOOLPAY / MTN MOMO / BANK):', 'SCHOOLPAY') || 'SCHOOLPAY';
-    try { const r = await apiRequest('/api/finance/payment-webhook', { token, method: 'POST', body: JSON.stringify({ reg_no, amount, provider }) }); setMsg(r.message); load(); } catch (e) { setMsg(e.message); }
-  };
-  const saveBulkModules = async (e) => { e.preventDefault(); const valid = bulkMods.filter(m => m.module_code && m.module_name); if (!valid.length) return; for (const row of valid) { await apiRequest('/api/admin/modules', { token, method: 'POST', body: JSON.stringify({ faculty_name: module.faculty_name, course_name: module.course_name, ...row }) }); } setMsg(valid.length + ' module(s) saved and added to dropdowns.'); setBulkMods([{ module_code: '', module_name: '', lecturer_name: '', invigilator_name: '', exam_date: '', exam_time: '09:00 AM - 12:00 PM', venue: 'MAIN HALL A' }]); load(); }; const saveBatchStudents = async (e) => {
-  e.preventDefault();
-  const valid = batchStudents.filter(r => r.reg_no && r.full_name);
-  if (!valid.length) return;
-  for (const row of valid) {
-    await apiRequest('/api/admin/students', { token, method: 'POST', body: JSON.stringify({ ...student, reg_no: row.reg_no, full_name: row.full_name, amount_paid: row.amount_paid, photo_url: row.photo_url }) });
-  }
-  setMsg(valid.length + ' candidate(s) registered and permits issued.');
-  setBatchStudents([{ reg_no: '', full_name: '', amount_paid: 1850000, photo_url: '', _prev: '' }]);
-  setShowReg(false);
-  load();
-};
-const uploadRowPhoto = async (e, idx) => {
+  img.src = URL.createObjectURL(file);
+});
+const uploadPhoto = async (e, setter, obj) => {
   const f = e.target.files?.[0]; if (!f) return;
-  const prev = URL.createObjectURL(f);
-  setBatchStudents(bs => bs.map((r, j) => j === idx ? { ...r, _prev: prev } : r));
-  const fd = new FormData(); fd.append('photo', f);
-  try { const res = await fetch('/api/admin/upload-photo', { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: fd }); const d = await res.json(); if (d.photoUrl) setBatchStudents(bs => bs.map((r, j) => j === idx ? { ...r, photo_url: d.photoUrl, _prev: prev } : r)); } catch {}
+  const dataUrl = await compressToDataUrl(f);
+  setter({ ...obj, photo_url: dataUrl, _prev: dataUrl });
+  setMsg('Student passport photo attached permanently.');
 };
 const exportCsv = () => {
     const rows = [['Reg No', 'Name', 'Faculty', 'Course', 'Billed', 'Paid', 'Status'].join(','), ...registry.students.map(s => [s.reg_no, JSON.stringify(s.full_name || ''), JSON.stringify(s.faculty_name || ''), JSON.stringify(s.programme || ''), s.total_fees, s.amount_paid, s.permit_status].join(','))];
@@ -261,26 +246,61 @@ const exportCsv = () => {
       {tab === 'reports' && <div style={card}><h3 style={{ marginTop: 0 }}>Hall Reports ({registry.reports.length})</h3>{registry.reports.map((r, i) => <div key={i} style={{ padding: '6px 0', borderBottom: '1px solid #eee', fontSize: '13px' }}><b>{r.module_code}</b> ({r.venue}) - Invigilator: {r.invigilator_name} | Present: {r.present_count}, Absent: {r.absent_count}</div>)}</div>}
       {tab === 'audit' && <div style={card}><h3 style={{ marginTop: 0 }}>Security Log ({liveAudit.length})</h3>{liveAudit.map((l, i) => <div key={i} style={{ padding: '6px 0', borderBottom: '1px solid #eee', fontSize: '13px' }}><b>{l.reg_no}</b> - {l.result} ({l.venue}) [{l.qr_token}]</div>)}</div>}
       {editModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.65)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '16px' }}>
-          <form onSubmit={async e => { e.preventDefault(); if (!confirmEdit) { setConfirmEdit(true); return; } await apiRequest('/api/admin/students/' + encodeURIComponent(editModal.reg_no), { token, method: 'PUT', body: JSON.stringify(editModal) }); setEditModal(null); setMsg('Saved.'); load(); }} style={{ ...card, maxWidth: '520px', width: '100%' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-              <h3 style={{ margin: 0 }}>{confirmEdit ? 'Confirm Updated Record' : 'Edit Candidate'}</h3>
-              {(editModal._prev || editModal.photo_url) && <img src={editModal._prev || assetUrl(editModal.photo_url)} alt="" style={{ width: '68px', height: '78px', objectFit: 'cover', borderRadius: '6px' }} />}
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '14px' }}>
+          <form onSubmit={async e => {
+            e.preventDefault();
+            if (!confirmEdit) { setConfirmEdit(true); return; }
+            await apiRequest('/api/admin/students/' + encodeURIComponent(editModal.reg_no), { token, method: 'PUT', body: JSON.stringify(editModal) });
+            if (editModal._newCode && editModal._newName) {
+              await apiRequest('/api/admin/permits/' + encodeURIComponent(editModal.reg_no) + '/papers', { token, method: 'POST', body: JSON.stringify({ faculty_name: editModal.faculty_name, course_name: editModal.programme, module_code: editModal._newCode, module_name: editModal._newName, lecturer_name: editModal._newLec || '', invigilator_name: editModal._newInv || '', exam_date: editModal._newDate || '2026-12-15', exam_time: editModal._newTime || '09:00 AM - 12:00 PM', venue: editModal._newRoom || 'MAIN HALL A' }) });
+            }
+            setEditModal(null); setMsg('All student permit details, photo & exams saved.'); load();
+          }} style={{ ...card, maxWidth: '640px', width: '100%', maxHeight: '92vh', overflowY: 'auto' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', borderBottom: '1px solid #e2e8f0', paddingBottom: '8px' }}>
+              <div><h3 style={{ margin: 0, color: '#091342' }}>{confirmEdit ? 'Confirm All Permit Updates' : 'Edit Full Student & Exam Permit'}</h3><small>{editModal.reg_no}</small></div>
+              {(editModal._prev || editModal.photo_url) && <img src={editModal._prev || assetUrl(editModal.photo_url)} alt="Student" style={{ width: '74px', height: '84px', objectFit: 'cover', borderRadius: '6px', border: '2px solid #091342' }} />}
             </div>
             {!confirmEdit ? (
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                <input style={inp} value={editModal.full_name} onChange={e => setEditModal({ ...editModal, full_name: e.target.value.toUpperCase() })} required />
-                <input style={inp} list="dl-fac" value={editModal.faculty_name} onChange={e => setEditModal({ ...editModal, faculty_name: e.target.value })} />
-                <input style={inp} list="dl-crs" value={editModal.programme} onChange={e => setEditModal({ ...editModal, programme: e.target.value })} />
-                <input style={inp} type="number" value={editModal.amount_paid} onChange={e => setEditModal({ ...editModal, amount_paid: e.target.value })} />
-                <input style={{ ...inp, gridColumn: '1/-1' }} type="file" accept="image/*" onChange={e => uploadPhoto(e, setEditModal, editModal)} />
+              <div style={{ display: 'grid', gap: '10px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                  <div><label style={lbl}>Full Name</label><input style={inp} value={editModal.full_name} onChange={e => setEditModal({ ...editModal, full_name: e.target.value.toUpperCase() })} required /></div>
+                  <div><label style={lbl}>Gender</label><select style={inp} value={editModal.gender || 'M / F'} onChange={e => setEditModal({ ...editModal, gender: e.target.value })}><option value="Male">Male</option><option value="Female">Female</option><option value="M / F">M / F</option></select></div>
+                  <div><label style={lbl}>Faculty (Select or Type)</label><input style={inp} list="dl-fac" value={editModal.faculty_name} onChange={e => setEditModal({ ...editModal, faculty_name: e.target.value })} /></div>
+                  <div><label style={lbl}>Programme (Select or Type)</label><input style={inp} list="dl-crs" value={editModal.programme} onChange={e => setEditModal({ ...editModal, programme: e.target.value })} /></div>
+                  <div><label style={lbl}>Academic Year</label><input style={inp} value={editModal.academic_year || '2026/2027'} onChange={e => setEditModal({ ...editModal, academic_year: e.target.value })} /></div>
+                  <div><label style={lbl}>Trimester &amp; Year</label><div style={{ display: 'flex', gap: '4px' }}><select style={inp} value={editModal.trimester || 'Trimester I'} onChange={e => setEditModal({ ...editModal, trimester: e.target.value })}><option>Trimester I</option><option>Trimester II</option><option>Trimester III</option></select><select style={inp} value={editModal.year_of_study || 'Year 1'} onChange={e => setEditModal({ ...editModal, year_of_study: e.target.value })}><option>Year 1</option><option>Year 2</option><option>Year 3</option><option>Year 4</option></select></div></div>
+                  <div><label style={lbl}>Total Tuition (UGX)</label><input style={inp} type="number" value={editModal.total_fees} onChange={e => setEditModal({ ...editModal, total_fees: e.target.value })} /></div>
+                  <div><label style={lbl}>Amount Paid (UGX)</label><input style={inp} type="number" value={editModal.amount_paid} onChange={e => setEditModal({ ...editModal, amount_paid: e.target.value })} /></div>
+                  <div><label style={lbl}>Permit Status</label><select style={inp} value={editModal.permit_status} onChange={e => setEditModal({ ...editModal, permit_status: Number(e.target.value) })}><option value={1}>CLEARED (Eligible)</option><option value={2}>SPECIAL OVERRIDE</option><option value={0}>HELD / SUSPENDED</option></select></div>
+                  <div><label style={lbl}>Upload / Replace Photo</label><input style={inp} type="file" accept="image/*" onChange={e => uploadPhoto(e, setEditModal, editModal)} /></div>
+                </div>
+                <div style={{ background: '#f8fafc', padding: '10px', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
+                  <div style={{ fontSize: '11px', fontWeight: '800', color: '#091342', marginBottom: '6px' }}>ASSIGNED EXAMS ON PERMIT (ADD OR REMOVE)</div>
+                  {registry.papers.filter(p => p.reg_no === editModal.reg_no).map(p => (
+                    <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', padding: '4px 0', borderBottom: '1px solid #e2e8f0' }}>
+                      <span><b>{p.module_code}</b> - {p.module_name} ({p.venue} | {p.lecturer_name || 'Lecturer'})</span>
+                      <button type="button" onClick={async () => { await apiRequest('/api/admin/permits/papers/' + p.id, { token, method: 'DELETE' }); load(); }} style={{ color: '#dc2626', background: 'none', border: 0, fontWeight: 'bold', minHeight: 'auto' }}>Remove</button>
+                    </div>
+                  ))}
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(130px,1fr))', gap: '6px', marginTop: '8px' }}>
+                    <input style={inp} list="dl-mc" placeholder="+ Module Code" value={editModal._newCode || ''} onChange={e => { const v = e.target.value.toUpperCase(); const m = allMods.find(x => x.module_code === v); setEditModal({ ...editModal, _newCode: v, _newName: m?.module_name || editModal._newName, _newLec: m?.lecturer_name || editModal._newLec, _newInv: m?.invigilator_name || editModal._newInv, _newRoom: m?.venue || editModal._newRoom }); }} />
+                    <input style={inp} list="dl-mn" placeholder="Module Name" value={editModal._newName || ''} onChange={e => setEditModal({ ...editModal, _newName: e.target.value })} />
+                    <input style={inp} list="dl-lec" placeholder="Lecturer" value={editModal._newLec || ''} onChange={e => setEditModal({ ...editModal, _newLec: e.target.value })} />
+                    <input style={inp} list="dl-inv" placeholder="Invigilator" value={editModal._newInv || ''} onChange={e => setEditModal({ ...editModal, _newInv: e.target.value })} />
+                    <input style={inp} list="dl-ven" placeholder="Room" value={editModal._newRoom || ''} onChange={e => setEditModal({ ...editModal, _newRoom: e.target.value.toUpperCase() })} />
+                  </div>
+                </div>
               </div>
             ) : (
-              <div style={{ fontSize: '13px', lineHeight: '1.7', background: '#f0fdf4', padding: '10px', borderRadius: '6px' }}><b>{editModal.full_name}</b> ({editModal.reg_no})<br />{editModal.programme} - Paid UGX {Number(editModal.amount_paid || 0).toLocaleString()}</div>
+              <div style={{ fontSize: '13px', lineHeight: '1.7', background: '#f0fdf4', padding: '12px', borderRadius: '8px' }}>
+                <div><b>Candidate:</b> {editModal.full_name} ({editModal.reg_no}) • <b>Gender:</b> {editModal.gender}</div>
+                <div><b>Programme:</b> {editModal.programme} — {editModal.faculty_name} ({editModal.academic_year})</div>
+                <div><b>Tuition:</b> UGX {Number(editModal.amount_paid || 0).toLocaleString()} / {Number(editModal.total_fees || 0).toLocaleString()}</div>
+              </div>
             )}
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '12px' }}>
               <button type="button" onClick={() => setEditModal(null)} style={{ background: '#e2e8f0', border: 0, padding: '7px 12px', borderRadius: '6px' }}>Cancel</button>
-              <button type="submit" style={{ background: confirmEdit ? '#16a34a' : '#091342', color: '#fff', border: 0, padding: '7px 14px', borderRadius: '6px', fontWeight: '700' }}>{confirmEdit ? 'Confirm & Save' : 'Review'}</button>
+              <button type="submit" style={{ background: confirmEdit ? '#16a34a' : '#091342', color: '#fff', border: 0, padding: '7px 14px', borderRadius: '6px', fontWeight: '700' }}>{confirmEdit ? 'Confirm & Save All' : 'Review Updates'}</button>
             </div>
           </form>
         </div>
