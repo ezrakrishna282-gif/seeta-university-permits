@@ -468,23 +468,50 @@ const exportCsv = () => {
         </div>
       )}
 
-      {previewStudent && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '16px' }}>
-          <div style={{ ...card, maxWidth: '680px', width: '100%', border: '3px double ' + theme.borderColor, background: theme.bgColor }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-              <div><h3 style={{ margin: 0 }}>SEETA UNIVERSITY - {theme.permitTitle}</h3><small>{previewStudent.full_name} ({previewStudent.reg_no})</small></div>
-              {previewStudent.photo_url && <img src={assetUrl(previewStudent.photo_url)} alt="" style={{ width: '68px', height: '78px', objectFit: 'cover', borderRadius: '4px', border: '2px solid #091342' }} />}
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <QRCodeCanvas value={formatPermitQrText(previewStudent, registry.papers.filter(x => String(x.reg_no || '').trim().toUpperCase() === String(previewStudent.reg_no || '').trim().toUpperCase()))} />
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <button type="button" onClick={() => window.print()} style={{ background: '#16a34a', color: '#fff', border: 0, padding: '8px 14px', borderRadius: '6px', fontWeight: '700' }}>Print Permit</button>
-                <button type="button" onClick={() => setPreviewStudent(null)} style={{ background: '#091342', color: '#fff', border: 0, padding: '8px 14px', borderRadius: '6px', fontWeight: '700' }}>Close</button>
+            {previewStudent && (() => {
+        const pvPapers = registry.papers.filter(x => String(x.reg_no || '').trim().toUpperCase() === String(previewStudent.reg_no || '').trim().toUpperCase());
+        return (
+          <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '16px' }}>
+            <div style={{ ...card, maxWidth: '820px', width: '100%', maxHeight: '92vh', overflowY: 'auto', border: '3px double ' + theme.borderColor, background: theme.bgColor }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', borderBottom: '1.5px solid ' + theme.borderColor, paddingBottom: '8px' }}>
+                <div>
+                  <h3 style={{ margin: 0, color: '#091342' }}>SEETA UNIVERSITY — {theme.permitTitle}</h3>
+                  <div style={{ fontSize: '13px', marginTop: '4px' }}><b>Name:</b> {previewStudent.full_name} &nbsp;|&nbsp; <b>Reg No:</b> {previewStudent.reg_no} &nbsp;|&nbsp; <b>Gender:</b> {previewStudent.gender && previewStudent.gender !== 'M / F' ? previewStudent.gender : 'Male'}</div>
+                  <div style={{ fontSize: '12px', color: '#334155', marginTop: '2px' }}><b>Faculty:</b> {previewStudent.faculty_name} &nbsp;|&nbsp; <b>Programme:</b> {previewStudent.programme} &nbsp;|&nbsp; <b>Academic Year:</b> {previewStudent.academic_year || '2026/2027'}</div>
+                </div>
+                {previewStudent.photo_url && <img src={assetUrl(previewStudent.photo_url)} alt="" style={{ width: '78px', height: '90px', objectFit: 'cover', borderRadius: '4px', border: '2px solid #091342' }} />}
+              </div>
+              <div style={{ fontWeight: '900', fontSize: '13px', color: '#091342', marginBottom: '6px', textAlign: 'center' }}>REGISTERED MODULES ({pvPapers.length} PAPER{pvPapers.length === 1 ? '' : 'S'})</div>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', marginBottom: '12px', background: 'rgba(255,255,255,0.7)' }}>
+                <thead><tr style={{ background: 'rgba(9,19,66,0.08)' }}><th style={{ padding: '6px 8px', border: '1px solid #091342', textAlign: 'left' }}>Module Code &amp; Name</th><th style={{ padding: '6px 8px', border: '1px solid #091342' }}>Lecturer</th><th style={{ padding: '6px 8px', border: '1px solid #091342' }}>Invigilator</th><th style={{ padding: '6px 8px', border: '1px solid #091342' }}>Status</th><th style={{ padding: '6px 8px', border: '1px solid #091342' }}>Date, Time &amp; Room</th></tr></thead>
+                <tbody>
+                  {pvPapers.length === 0 ? (
+                    <tr><td colSpan={5} style={{ padding: '10px', border: '1px solid #091342', textAlign: 'center', fontStyle: 'italic' }}>No modules assigned yet.</td></tr>
+                  ) : pvPapers.map((p, idx) => (
+                    <tr key={p.id || idx}>
+                      <td style={{ padding: '6px 8px', border: '1px solid #091342', fontWeight: '700' }}>{p.module_code ? `${p.module_code} - ` : ''}{p.module_name}</td>
+                      <td style={{ padding: '6px 8px', border: '1px solid #091342', textAlign: 'center' }}>{p.lecturer_name || 'Assigned'}</td>
+                      <td style={{ padding: '6px 8px', border: '1px solid #091342', textAlign: 'center' }}>{p.invigilator_name || 'Assigned'}</td>
+                      <td style={{ padding: '6px 8px', border: '1px solid #091342', textAlign: 'center', fontWeight: '700', color: p.paper_type === 'RETAKE' ? '#b91c1c' : '#15803d' }}>{p.paper_type === 'RETAKE' ? 'Retake' : 'Normal Progress'}</td>
+                      <td style={{ padding: '6px 8px', border: '1px solid #091342', textAlign: 'center' }}>{String(p.exam_date || '').slice(0, 10)} {p.exam_time ? `(${p.exam_time})` : ''} | {p.venue || 'MAIN HALL'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ textAlign: 'center' }}>
+                  <QRCodeCanvas value={formatPermitQrText(previewStudent, pvPapers)} size={116} />
+                  <div style={{ fontSize: '9px', fontWeight: '800', marginTop: '3px' }}>UNIFIED VERIFICATION QR</div>
+                </div>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <button type="button" onClick={() => window.print()} style={{ background: '#16a34a', color: '#fff', border: 0, padding: '8px 14px', borderRadius: '6px', fontWeight: '700' }}>Print Permit</button>
+                  <button type="button" onClick={() => setPreviewStudent(null)} style={{ background: '#091342', color: '#fff', border: 0, padding: '8px 14px', borderRadius: '6px', fontWeight: '700' }}>Close</button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }
