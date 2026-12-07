@@ -36,7 +36,7 @@ export default function InvigilatorPortal({ token, name }) {
   };
 
   const scanImageFile = async (e) => { const file = e.target.files?.[0]; if (!file) return; setCameraError(''); try { const qr = new Html5Qrcode('qr-file-reader'); const decoded = await qr.scanFile(file, true); setQrToken(decoded); await verifyCode(decoded); } catch (err) { setCameraError('Could not read QR code from photo. Ensure QR code is clear and well-lit.'); } e.target.value = ''; };
-  const startPhoneCamera = async () => {
+  const startPhoneCamera = async () => { try { if ('speechSynthesis' in window) { window.speechSynthesis.cancel(); window.speechSynthesis.speak(new SpeechSynthesisUtterance('Scanner ready')); } } catch {}
     setCameraError('');
     try {
       if (scannerRef.current) { await scannerRef.current.stop().catch(() => {}); scannerRef.current = null; }
