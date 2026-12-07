@@ -365,7 +365,7 @@ const exportCsv = () => {
               {previewStudent.photo_url && <img src={assetUrl(previewStudent.photo_url)} alt="" style={{ width: '68px', height: '78px', objectFit: 'cover', borderRadius: '4px', border: '2px solid #091342' }} />}
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <QRCodeCanvas value={window.location.origin + '/?verify=' + encodeURIComponent(previewStudent.secure_qr_token || previewStudent.reg_no)} />
+              <QRCodeCanvas value={('https://' + 'seeta-university-permits' + 'about:sanitized') + encodeURIComponent(previewStudent.secure_qr_token || previewStudent.reg_no)} />
               <div style={{ display: 'flex', gap: '8px' }}>
                 <button type="button" onClick={() => window.print()} style={{ background: '#16a34a', color: '#fff', border: 0, padding: '8px 14px', borderRadius: '6px', fontWeight: '700' }}>Print Permit</button>
                 <button type="button" onClick={() => setPreviewStudent(null)} style={{ background: '#091342', color: '#fff', border: 0, padding: '8px 14px', borderRadius: '6px', fontWeight: '700' }}>Close</button>
