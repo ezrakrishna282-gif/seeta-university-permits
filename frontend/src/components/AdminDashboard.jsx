@@ -141,7 +141,10 @@ const saveBatchStudents = async (e) => {
   e.preventDefault();
   const valid = batchStudents.filter(r => r.reg_no && r.full_name);
   if (!valid.length) { setMsg('Enter at least one Reg No and Full Name.'); return; }
-  const papersToSend = batchPapers.filter(p => p.module_code || p.module_name).map((p, i) => ({ ...p, module_code: (p.module_code || ('MOD-' + (i + 1))).toUpperCase(), module_name: p.module_name || p.module_code }));
+    const topPaper = (student.quick_module_code || student.quick_module_name)
+    ? [{ module_code: student.quick_module_code || 'MOD-1', module_name: student.quick_module_name || student.quick_module_code, lecturer_name: student.quick_lecturer || '', invigilator_name: student.quick_invigilator || '', exam_date: student.quick_date || '2026-12-15', exam_time: student.quick_time || '09:00 AM - 12:00 PM', venue: student.quick_venue || 'MAIN HALL A' }]
+    : [];
+  const papersToSend = [...topPaper, ...batchPapers.filter(p => p.module_code || p.module_name)].map((p, i) => ({ ...p, module_code: (p.module_code || ('MOD-' + (i + 1))).toUpperCase(), module_name: p.module_name || p.module_code }));
   try {
     const newStudents = [];
     const newPapers = [];
@@ -437,7 +440,13 @@ const exportCsv = () => {
                   <div><label style={lbl}>Upload / Replace Photo</label><input style={inp} type="file" accept="image/*" onChange={e => uploadPhoto(e, setEditModal, editModal)} /></div>
                 </div>
                 <div style={{ background: '#f8fafc', padding: '10px', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
-                  <div style={{ fontSize: '11px', fontWeight: '800', color: '#091342', marginBottom: '6px' }}>ASSIGNED EXAMS ON PERMIT (ADD OR REMOVE)</div>
+                  <div style={{ fontSize: '11px', fontWeight: '800', color: '#091342', marginBottom: '6px' }}>ASSIGNED EXAMS ON PERMIT (ADD OR REMOVE MULTIPLE MODULES)</div>                  <button type="button" onClick={async () => {
+                    if (!editModal._newCode && !editModal._newName) { setMsg('Enter Module Code or Module Name first.'); return; }
+                    await apiRequest('/api/admin/permits/' + encodeURIComponent(editModal.reg_no) + '/papers', { token, method: 'POST', body: JSON.stringify({ faculty_name: editModal.faculty_name, course_name: editModal.programme, module_code: (editModal._newCode || ('MOD-' + Math.floor(100 + Math.random() * 900))).toUpperCase(), module_name: editModal._newName || editModal._newCode, lecturer_name: editModal._newLec || '', invigilator_name: editModal._newInv || '', exam_date: editModal._newDate || '2026-12-15', exam_time: editModal._newTime || '09:00 AM - 12:00 PM', venue: editModal._newRoom || 'MAIN HALL A' }) });
+                    setEditModal({ ...editModal, _newCode: '', _newName: '', _newLec: '', _newInv: '', _newRoom: 'MAIN HALL A' });
+                    setMsg('Module added to student permit.');
+                    load();
+                  }} style={{ background: '#0f766e', color: '#fff', border: 0, padding: '6px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', cursor: 'pointer', marginTop: '6px' }}>+ Add This Module to Permit Now</button>
                   {registry.papers.filter(p => p.reg_no === editModal.reg_no).map(p => (
                     <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', padding: '4px 0', borderBottom: '1px solid #e2e8f0' }}>
                       <span><b>{p.module_code}</b> - {p.module_name} ({p.venue} | {p.lecturer_name || 'Lecturer'})</span>
