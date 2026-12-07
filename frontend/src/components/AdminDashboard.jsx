@@ -58,7 +58,7 @@ export default function AdminDashboard({ token }) {
   const allTimes = [...new Set(['08:30 AM - 11:30 AM', '09:00 AM - 12:00 PM', '02:00 PM - 05:00 PM', ...registry.modules.map(m => m.exam_time)].filter(Boolean))];
   const allMods = [...new Map([...registry.modules, ...registry.papers].filter(m => m.module_code).map(m => [m.module_code, m])).values()];
 
-    const syncAndCacheRegistry = (nextReg) => {
+      const syncAndCacheRegistry = (nextReg) => {
     try { localStorage.setItem('seeta_admin_registry_cache', JSON.stringify(nextReg)); } catch {}
     return nextReg;
   };
@@ -66,18 +66,26 @@ export default function AdminDashboard({ token }) {
     apiRequest('/api/admin/registry?_t=' + Date.now(), { token }).then(async d => {
       if (!d) return;
       let cached = null;
+      let deletedSet = new Set();
       try { cached = JSON.parse(localStorage.getItem('seeta_admin_registry_cache') || 'null'); } catch {}
-      const srvRegs = new Set((d.students || []).map(x => String(x.reg_no || '').trim().toUpperCase()));
-      const missingLocal = (cached?.students || []).filter(x => !srvRegs.has(String(x.reg_no || '').trim().toUpperCase()));
+      try { deletedSet = new Set(JSON.parse(localStorage.getItem('seeta_deleted_regs') || '[]')); } catch {}
+      const srvStudents = (d.students || []).filter(x => !deletedSet.has(String(x.reg_no || '').trim().toUpperCase()));
+      const srvRegs = new Set(srvStudents.map(x => String(x.reg_no || '').trim().toUpperCase()));
+      const missingLocal = (cached?.students || []).filter(x => {
+        const r = String(x.reg_no || '').trim().toUpperCase();
+        return r && !deletedSet.has(r) && !srvRegs.has(r);
+      });
+      const mergedStudents = [...missingLocal, ...srvStudents];
+      const mergedPapers = [
+        ...(cached?.papers || []).filter(p => missingLocal.some(ms => String(ms.reg_no || '').trim().toUpperCase() === String(p.reg_no || '').trim().toUpperCase())),
+        ...(d.papers || []).filter(p => !deletedSet.has(String(p.reg_no || '').trim().toUpperCase()))
+      ];
+      setRegistry(p => syncAndCacheRegistry({ ...p, ...d, students: mergedStudents, papers: mergedPapers }));
       if (missingLocal.length > 0) {
         for (const ms of missingLocal) {
-          const mp = (cached?.papers || []).filter(p => String(p.reg_no || '').trim().toUpperCase() === String(ms.reg_no || '').trim().toUpperCase());
+          const mp = mergedPapers.filter(p => String(p.reg_no || '').trim().toUpperCase() === String(ms.reg_no || '').trim().toUpperCase());
           try { await apiRequest('/api/admin/students', { token, method: 'POST', body: JSON.stringify({ ...ms, papers: mp }) }); } catch {}
         }
-        const refreshed = await apiRequest('/api/admin/registry?_t=' + Date.now(), { token }).catch(() => d);
-        setRegistry(p => syncAndCacheRegistry({ ...p, ...(refreshed || d) }));
-      } else {
-        setRegistry(p => syncAndCacheRegistry({ ...p, ...d }));
       }
     }).catch(e => setMsg(e.message));
     apiRequest('/api/reports/summary', { token }).then(d => { if (Array.isArray(d?.logs)) setLiveAudit(d.logs); }).catch(() => {});
@@ -138,7 +146,7 @@ const saveBatchStudents = async (e) => {
     const newStudents = [];
     const newPapers = [];
     for (const row of valid) {
-      const cleanReg = String(row.reg_no).trim().toUpperCase();
+      const cleanReg = String(row.reg_no).trim().toUpperCase(); try { const del = new Set(JSON.parse(localStorage.getItem('seeta_deleted_regs') || '[]')); del.delete(cleanReg); localStorage.setItem('seeta_deleted_regs', JSON.stringify([...del])); } catch {}
       const cleanName = String(row.full_name).trim().toUpperCase();
       const resp = await apiRequest('/api/admin/students', {
         token,
@@ -323,21 +331,21 @@ const exportCsv = () => {
 </div>
 <div style={{ overflowX: 'auto' }}>
 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
-              <thead><tr style={{ background: '#091342', color: '#fff', fontSize: '11px', textTransform: 'uppercase', textAlign: 'left' }}>{['Candidate & Gender', 'Faculty & Programme', 'Tuition & Progress', 'Permit Status', 'Assigned Modules', 'Manage (Add / Edit / Remove)'].map(h => <th key={h} style={{ padding: '9px 8px' }}>{h}</th>)}</tr></thead>
+              <thead><tr style={{ background: '#091342', color: '#fff', fontSize: '11px', textTransform: 'uppercase', textAlign: 'left' }}>{['#', 'Candidate & Gender', 'Faculty & Programme', 'Tuition & Progress', 'Permit Status', 'Assigned Modules', 'Manage (Add / Edit / Remove)'].map(h => <th key={h} style={{ padding: '9px 8px' }}>{h}</th>)}</tr></thead>
               <tbody>
                 {filtered.length === 0 ? (
-                  <tr><td colSpan={6} style={{ padding: '18px', textAlign: 'center', color: '#64748b' }}>No students match the current filter. Click <b>+ Add / Register Student</b> above to add candidates.</td></tr>
-                ) : filtered.map(s => {
+                  <tr><td colSpan={7} style={{ padding: '18px', textAlign: 'center', color: '#64748b' }}>No students match the current filter. Click <b>+ Add / Register Student</b> above to add candidates.</td></tr>
+                ) : filtered.map((s, sIdx) => {
                   const b = Number(s.total_fees || 1850000), p = Number(s.amount_paid || 0), bal = Math.max(0, b - p), pct = b > 0 ? Math.min(100, Math.round((p / b) * 100)) : 100;
                   const stPapers = registry.papers.filter(x => String(x.reg_no || '').trim().toUpperCase() === String(s.reg_no || '').trim().toUpperCase());
                   return (
-                    <tr key={s.reg_no} style={{ borderBottom: '1px solid #e2e8f0', background: '#fff' }}>
+                    <tr key={s.reg_no} style={{ borderBottom: '1px solid #e2e8f0', background: sIdx % 2 === 0 ? '#fff' : '#f8fafc' }}><td style={{ padding: '8px', fontWeight: '800', color: '#091342' }}>{sIdx + 1}</td>
                       <td style={{ padding: '8px' }}><div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>{s.photo_url ? <img src={assetUrl(s.photo_url)} alt="" style={{ width: '40px', height: '46px', objectFit: 'cover', borderRadius: '4px', border: '1.5px solid #091342' }} /> : <div style={{ width: '40px', height: '46px', background: '#f1f5f9', borderRadius: '4px', border: '1px dashed #94a3b8', fontSize: '9px', fontWeight: '700', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>NO PHOTO</div>}<div><b style={{ color: '#091342' }}>{s.full_name}</b><br /><small style={{ fontWeight: '700', color: '#334155' }}>{s.reg_no}</small><br /><span style={{ fontSize: '10px', background: '#eff6ff', color: '#1e3a8a', padding: '1px 6px', borderRadius: '4px', fontWeight: '700' }}>{s.gender || 'Male'}</span></div></div></td>
                       <td style={{ padding: '8px' }}><b>{s.programme}</b><br /><small style={{ color: '#475569' }}>{s.faculty_name}</small><br /><small style={{ color: '#64748b' }}>{s.academic_year || '2026/2027'} • {s.year_of_study || 'Year 1'}</small></td>
                       <td style={{ padding: '8px', minWidth: '145px' }}><div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', marginBottom: '3px' }}><b>{pct}% Paid</b><span>UGX {p.toLocaleString()}</span></div><div style={{ width: '100%', height: '6px', background: '#e2e8f0', borderRadius: '99px', overflow: 'hidden' }}><div style={{ width: pct + '%', height: '100%', background: pct >= 60 ? '#16a34a' : '#dc2626' }} /></div><small style={{ color: bal > 0 ? '#dc2626' : '#15803d', fontWeight: '700' }}>Bal: UGX {bal.toLocaleString()}</small></td>
                       <td style={{ padding: '8px' }}><span style={{ padding: '4px 9px', borderRadius: '99px', fontSize: '11px', fontWeight: '800', background: s.permit_status === 2 ? '#fef9c3' : s.permit_status === 1 ? '#dcfce7' : '#fee2e2', color: s.permit_status === 2 ? '#854d0e' : s.permit_status === 1 ? '#166534' : '#991b1b' }}>{s.permit_status === 2 ? 'OVERRIDE' : s.permit_status === 1 ? 'CLEARED' : 'HELD'}</span></td>
                       <td style={{ padding: '8px' }}>{stPapers.length === 0 ? <small style={{ color: '#94a3b8' }}>No papers yet</small> : stPapers.map((x, idx) => <div key={x.id || idx} style={{ fontSize: '11.5px', marginBottom: '2px' }}><b>{x.module_code}</b> - {x.module_name} <small style={{ color: '#475569' }}>({String(x.exam_date || '').slice(0, 10)} | {x.venue})</small></div>)}</td>
-                      <td style={{ padding: '8px' }}><div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}><button onClick={() => setPreviewStudent(s)} style={{ background: '#091342', color: '#fff', border: 0, padding: '5px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: '700', minHeight: '28px', cursor: 'pointer' }}>Permit</button><button onClick={() => { setConfirmEdit(false); setEditModal({ ...s, gender: s.gender && s.gender !== 'M / F' ? s.gender : 'Male' }); }} style={{ background: '#e2e8f0', color: '#0f172a', border: 0, padding: '5px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: '700', minHeight: '28px', cursor: 'pointer' }}>Edit</button><button onClick={async () => { const nx = s.permit_status === 1 ? 0 : 1; await apiRequest('/api/admin/students/' + encodeURIComponent(s.reg_no), { token, method: 'PUT', body: JSON.stringify({ ...s, permit_status: nx, fees_cleared: nx, has_hold: nx === 0 ? 1 : 0 }) }); load(); }} style={{ background: s.permit_status === 0 ? '#16a34a' : '#f59e0b', color: '#fff', border: 0, padding: '5px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: '700', minHeight: '28px', cursor: 'pointer' }}>{s.permit_status === 0 ? 'Clear' : 'Hold'}</button><button onClick={async () => { if (!window.confirm('Remove ' + s.full_name + ' (' + s.reg_no + ') from saved students?')) return; await apiRequest('/api/admin/students/' + encodeURIComponent(s.reg_no), { token, method: 'DELETE' }); setRegistry(prev => syncAndCacheRegistry({ ...prev, students: prev.students.filter(x => x.reg_no !== s.reg_no), papers: prev.papers.filter(x => x.reg_no !== s.reg_no) })); setMsg('Removed ' + s.full_name + ' from saved students.'); load(); }} style={{ background: '#dc2626', color: '#fff', border: 0, padding: '5px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: '700', minHeight: '28px', cursor: 'pointer' }}>Remove</button></div></td>
+                      <td style={{ padding: '8px' }}><div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}><button onClick={() => setPreviewStudent(s)} style={{ background: '#091342', color: '#fff', border: 0, padding: '5px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: '700', minHeight: '28px', cursor: 'pointer' }}>Permit</button><button onClick={() => { setConfirmEdit(false); setEditModal({ ...s, gender: s.gender && s.gender !== 'M / F' ? s.gender : 'Male' }); }} style={{ background: '#e2e8f0', color: '#0f172a', border: 0, padding: '5px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: '700', minHeight: '28px', cursor: 'pointer' }}>Edit</button><button onClick={async () => { const nx = s.permit_status === 1 ? 0 : 1; await apiRequest('/api/admin/students/' + encodeURIComponent(s.reg_no), { token, method: 'PUT', body: JSON.stringify({ ...s, permit_status: nx, fees_cleared: nx, has_hold: nx === 0 ? 1 : 0 }) }); load(); }} style={{ background: s.permit_status === 0 ? '#16a34a' : '#f59e0b', color: '#fff', border: 0, padding: '5px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: '700', minHeight: '28px', cursor: 'pointer' }}>{s.permit_status === 0 ? 'Clear' : 'Hold'}</button><button onClick={async () => { if (!window.confirm('Remove ' + s.full_name + ' (' + s.reg_no + ') from saved students?')) return; try { const del = new Set(JSON.parse(localStorage.getItem('seeta_deleted_regs') || '[]')); del.add(String(s.reg_no || '').trim().toUpperCase()); localStorage.setItem('seeta_deleted_regs', JSON.stringify([...del])); } catch {} await apiRequest('/api/admin/students/' + encodeURIComponent(s.reg_no), { token, method: 'DELETE' }); setRegistry(prev => syncAndCacheRegistry({ ...prev, students: prev.students.filter(x => x.reg_no !== s.reg_no), papers: prev.papers.filter(x => x.reg_no !== s.reg_no) })); setMsg('Removed ' + s.full_name + ' from saved students.'); load(); }} style={{ background: '#dc2626', color: '#fff', border: 0, padding: '5px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: '700', minHeight: '28px', cursor: 'pointer' }}>Remove</button></div></td>
                     </tr>
                   );
                 })}
