@@ -3,7 +3,7 @@
 	"appName": "Seeta University Permits",
 	"webDir": "dist",
 	"server": {
-		"url": "https://onrender.com",
+		"url": "https://seeta-university-permits.onrender.com",
 		"cleartext": false,
 		"androidScheme": "https"
 	}
