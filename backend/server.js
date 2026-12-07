@@ -183,8 +183,8 @@ app.post('/api/admin/students', async (req,res) => {
 
 app.put('/api/admin/students/:regNo', async (req,res) => {
   const regNo=decodeURIComponent(req.params.regNo), s=req.body;
-  try { await pool.query('ALTER TABLE su_students ADD COLUMN gender VARCHAR(20) DEFAULT 'M / F''); } catch {}
-  try { await pool.query('ALTER TABLE su_students ADD COLUMN academic_year VARCHAR(30) DEFAULT '2026/2027''); } catch {}
+  try { await pool.query("ALTER TABLE su_students ADD COLUMN gender VARCHAR(20) DEFAULT 'M / F'"); } catch {}
+  try { await pool.query("ALTER TABLE su_students ADD COLUMN academic_year VARCHAR(30) DEFAULT '2026/2027'"); } catch {}
   const total=Number(s.total_fees||1850000), paid=Number(s.amount_paid||0);
   const st = (s.permit_status===0 || s.permit_status===1 || s.permit_status===2) ? Number(s.permit_status) : ((!s.has_hold && isFeeCleared(paid,total)) ? 1 : 0);
   await pool.query('UPDATE su_students SET full_name=?,email=?,faculty_name=?,programme=?,total_fees=?,amount_paid=?,photo_url=?,course_registered=?,has_hold=?,fees_cleared=?,permit_status=?,trimester=?,year_of_study=?,course_duration=?,year_joined=?,gender=?,academic_year=? WHERE reg_no=?',[String(s.full_name||'').toUpperCase(),s.email||'',s.faculty_name||'',s.programme||'',total,paid,s.photo_url||'',1,st===0?1:0,st>0?1:0,st,s.trimester||'Trimester I',s.year_of_study||'Year 1',s.course_duration||'3 Years',s.year_joined||'2026',s.gender||'M / F',s.academic_year||'2026/2027',regNo]);
