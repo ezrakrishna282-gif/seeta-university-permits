@@ -64,160 +64,25 @@ useEffect(() => {
   const Watermark = () => (
     <img src="./seeta.logo.png" alt="" style={{ position: 'fixed', top: '54%', left: '50%', transform: 'translate(-50%, -50%)', width: '430px', height: '430px', objectFit: 'contain', opacity: 0.05, pointerEvents: 'none', zIndex: 0 }} />
   );
-
-    if (publicVerify) {
-    const st = publicVerify.student;
+    if (auth) {
     return (
-      <div style={{ minHeight: '100vh', background: '#091342', padding: '20px 14px', fontFamily: 'Segoe UI, Arial, sans-serif' }}>
-        <div style={{ maxWidth: '640px', margin: '0 auto', background: '#fff', borderRadius: '12px', overflow: 'hidden', border: '3px solid #b59a3a', boxShadow: '0 12px 32px rgba(0,0,0,0.35)' }}>
-          <div style={{ background: '#091342', color: '#fff', padding: '16px 20px', textAlign: 'center', borderBottom: '4px solid #b59a3a' }}>
-            <img src="./seeta.logo.png" alt="Seeta University" style={{ width: '58px', height: '58px', background: '#fff', borderRadius: '50%', padding: '4px', marginBottom: '6px' }} />
-            <div style={{ fontSize: '18px', fontWeight: '900' }}>SEETA UNIVERSITY</div>
-            <div style={{ fontSize: '12px', color: '#fde047', fontWeight: '700' }}>OFFICIAL EXAMINATION PERMIT VERIFICATION</div>
+      <div style={{ minHeight: '100vh', background: '#f1f5f9', fontFamily: 'Segoe UI, Arial, sans-serif', position: 'relative' }}>
+        <Watermark />
+        <header className="no-print" style={{ background: '#091342', color: '#fff', padding: '12px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', borderBottom: '4px solid #b59a3a', position: 'relative', zIndex: 2 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <img src="./seeta.logo.png" alt="Seeta University" style={{ width: '44px', height: '44px', background: '#fff', borderRadius: '50%', padding: '3px', objectFit: 'contain' }} />
+            <div>
+              <div style={{ fontWeight: '900', fontSize: '16px', letterSpacing: '0.4px' }}>SEETA UNIVERSITY</div>
+              <small style={{ color: '#fde047', fontWeight: '700' }}>{auth.role} PORTAL • Welcome, {auth.name || auth.username}</small>
+            </div>
           </div>
-          <div style={{ padding: '20px' }}>
-            {publicVerify.loading ? <div style={{ textAlign: 'center', padding: '24px', fontWeight: '700' }}>Verifying Cryptographic Permit Signature...</div> : !publicVerify.valid ? (
-              <div style={{ padding: '18px', background: '#fee2e2', border: '2px solid #dc2626', borderRadius: '8px', color: '#991b1b', textAlign: 'center' }}>
-                <div style={{ fontSize: '18px', fontWeight: '900', marginBottom: '6px' }}>INVALID / UNVERIFIED PERMIT</div>
-                <div>{publicVerify.error}</div>
-              </div>
-            ) : (
-              <div>
-                <div style={{ padding: '10px 14px', borderRadius: '8px', textAlign: 'center', fontWeight: '900', fontSize: '14px', marginBottom: '16px', background: publicVerify.eligible ? '#dcfce7' : '#fee2e2', color: publicVerify.eligible ? '#166534' : '#991b1b', border: '2px solid ' + (publicVerify.eligible ? '#16a34a' : '#dc2626') }}>
-                  {publicVerify.statusLabel} <button type='button' onClick={() => speakPublicVerify(publicVerify)} style={{ marginLeft: '8px', padding: '3px 8px', background: '#091342', color: '#fde047', border: 0, borderRadius: '4px', fontSize: '11px', cursor: 'pointer', minHeight: 'auto' }}>🔊 Speak</button>
-                </div>
-                <div style={{ display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '16px', padding: '12px', background: '#f8fafc', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
-                  {st.photo_url ? <img src={assetUrl(st.photo_url)} alt="Student" style={{ width: '104px', height: '118px', objectFit: 'cover', borderRadius: '6px', border: '2px solid #091342' }} /> : <div style={{ width: '104px', height: '118px', borderRadius: '6px', border: '2px solid #091342', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: '700' }}>NO PHOTO</div>}
-                  <div style={{ flex: 1, minWidth: '210px', fontSize: '13.5px', lineHeight: '1.65' }}>
-                    <div><strong>Full Name:</strong> {st.full_name}</div>
-                    <div><strong>Reg Number:</strong> {st.reg_no}</div>
-                    <div><strong>Gender:</strong> {st.gender} &nbsp;|&nbsp; <strong>Year:</strong> {st.year_of_study}</div>
-                    <div><strong>Faculty:</strong> {st.faculty_name}</div>
-                    <div><strong>Programme:</strong> {st.programme}</div>
-                    <div style={{ marginTop: '4px', display: 'inline-block', background: '#091342', color: '#fde047', padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: '800' }}>REGISTRY SERIAL: {st.security_serial}</div>
-                  </div>
-                </div>
-                <div style={{ fontWeight: '800', fontSize: '13px', color: '#091342', marginBottom: '6px' }}>REGISTERED EXAMINATIONS ({(publicVerify.papers || []).length})</div>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
-                  <thead><tr style={{ background: '#f1f5f9' }}><th style={{ padding: '7px', border: '1px solid #cbd5e1', textAlign: 'left' }}>Module</th><th style={{ padding: '7px', border: '1px solid #cbd5e1' }}>Lecturer &amp; Invigilator</th><th style={{ padding: '7px', border: '1px solid #cbd5e1' }}>Date &amp; Room</th></tr></thead>
-                  <tbody>{(publicVerify.papers || []).map((p, idx) => <tr key={idx}><td style={{ padding: '7px', border: '1px solid #cbd5e1' }}><b>{p.module_code}</b> - {p.module_name}</td><td style={{ padding: '7px', border: '1px solid #cbd5e1' }}>{p.lecturer_name || 'Lecturer'} / {p.invigilator_name || 'Invigilator'}</td><td style={{ padding: '7px', border: '1px solid #cbd5e1' }}>{String(p.exam_date || '').slice(0, 10)} ({p.venue})</td></tr>)}</tbody>
-                </table>
-              </div>
-            )}
-            <button onClick={() => { window.history.replaceState({}, '', window.location.pathname); setPublicVerify(null); }} style={{ marginTop: '16px', width: '100%', padding: '11px', background: '#091342', color: '#fff', border: 0, borderRadius: '6px', fontWeight: '700', cursor: 'pointer' }}>Open Seeta University Portal</button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-    if (publicVerify) {
-    const st = publicVerify.student;
-    return (
-      <div style={{ minHeight: '100vh', background: '#091342', padding: '18px 12px', fontFamily: 'Segoe UI, Arial, sans-serif' }}>
-        <div style={{ maxWidth: '620px', margin: '0 auto', background: '#fff', borderRadius: '12px', overflow: 'hidden', border: '3px solid #b59a3a' }}>
-          <div style={{ background: '#091342', color: '#fff', padding: '14px', textAlign: 'center', borderBottom: '4px solid #b59a3a' }}>
-            <img src="./seeta.logo.png" alt="Seeta" style={{ width: '54px', height: '54px', background: '#fff', borderRadius: '50%', padding: '4px' }} />
-            <div style={{ fontSize: '18px', fontWeight: '900' }}>SEETA UNIVERSITY</div>
-            <div style={{ fontSize: '12px', color: '#fde047', fontWeight: '700' }}>INSTANT PERMIT QR VERIFICATION</div>
-          </div>
-          <div style={{ padding: '18px' }}>
-            {publicVerify.loading ? <div style={{ textAlign: 'center', padding: '20px', fontWeight: '700' }}>Verifying Permit...</div> : !publicVerify.valid ? (
-              <div style={{ padding: '16px', background: '#fee2e2', border: '2px solid #dc2626', borderRadius: '8px', color: '#991b1b', textAlign: 'center', fontWeight: '800' }}>{publicVerify.error}</div>
-            ) : (
-              <div>
-                <div style={{ padding: '9px', borderRadius: '8px', textAlign: 'center', fontWeight: '900', marginBottom: '14px', background: publicVerify.eligible ? '#dcfce7' : '#fee2e2', color: publicVerify.eligible ? '#166534' : '#991b1b' }}>{publicVerify.statusLabel} <button type='button' onClick={() => speakPublicVerify(publicVerify)} style={{ marginLeft: '8px', padding: '3px 8px', background: '#091342', color: '#fde047', border: 0, borderRadius: '4px', fontSize: '11px', cursor: 'pointer', minHeight: 'auto' }}>🔊 Speak</button></div>
-                <div style={{ display: 'flex', gap: '14px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '14px', padding: '10px', background: '#f8fafc', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
-                  {st.photo_url && <img src={assetUrl(st.photo_url)} alt="Student" style={{ width: '96px', height: '110px', objectFit: 'cover', borderRadius: '6px', border: '2px solid #091342' }} />}
-                  <div style={{ flex: 1, fontSize: '13px', lineHeight: '1.6' }}>
-                    <div><b>Name:</b> {st.full_name}</div>
-                    <div><b>Reg No:</b> {st.reg_no} • <b>Gender:</b> {st.gender}</div>
-                    <div><b>Faculty:</b> {st.faculty_name}</div>
-                    <div><b>Programme:</b> {st.programme} ({st.year_of_study})</div>
-                  </div>
-                </div>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
-                  <thead><tr style={{ background: '#f1f5f9' }}><th style={{ padding: '6px', border: '1px solid #cbd5e1', textAlign: 'left' }}>Module</th><th style={{ padding: '6px', border: '1px solid #cbd5e1' }}>Date &amp; Room</th></tr></thead>
-                  <tbody>{(publicVerify.papers || []).map((p, idx) => <tr key={idx}><td style={{ padding: '6px', border: '1px solid #cbd5e1' }}><b>{p.module_code}</b> - {p.module_name}</td><td style={{ padding: '6px', border: '1px solid #cbd5e1' }}>{String(p.exam_date || '').slice(0, 10)} ({p.venue})</td></tr>)}</tbody>
-                </table>
-              </div>
-            )}
-            <button onClick={() => { window.history.replaceState({}, '', window.location.pathname); setPublicVerify(null); }} style={{ marginTop: '14px', width: '100%', padding: '10px', background: '#091342', color: '#fff', border: 0, borderRadius: '6px', fontWeight: '700' }}>Open Portal</button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-    if (publicVerify) {
-    const st = publicVerify.student;
-    return (
-      <div style={{ minHeight: '100vh', background: '#091342', padding: '18px 12px', fontFamily: 'Segoe UI, Arial, sans-serif' }}>
-        <div style={{ maxWidth: '620px', margin: '0 auto', background: '#fff', borderRadius: '12px', overflow: 'hidden', border: '3px solid #b59a3a' }}>
-          <div style={{ background: '#091342', color: '#fff', padding: '14px', textAlign: 'center', borderBottom: '4px solid #b59a3a' }}>
-            <img src="./seeta.logo.png" alt="Seeta" style={{ width: '54px', height: '54px', background: '#fff', borderRadius: '50%', padding: '4px' }} />
-            <div style={{ fontSize: '18px', fontWeight: '900' }}>SEETA UNIVERSITY</div>
-            <div style={{ fontSize: '12px', color: '#fde047', fontWeight: '700' }}>INSTANT PERMIT QR VERIFICATION</div>
-          </div>
-          <div style={{ padding: '18px' }}>
-            {publicVerify.loading ? <div style={{ textAlign: 'center', padding: '20px', fontWeight: '700' }}>Verifying Permit...</div> : !publicVerify.valid ? (
-              <div style={{ padding: '16px', background: '#fee2e2', border: '2px solid #dc2626', borderRadius: '8px', color: '#991b1b', textAlign: 'center', fontWeight: '800' }}>{publicVerify.error}</div>
-            ) : (
-              <div>
-                <div style={{ padding: '9px', borderRadius: '8px', textAlign: 'center', fontWeight: '900', marginBottom: '14px', background: publicVerify.eligible ? '#dcfce7' : '#fee2e2', color: publicVerify.eligible ? '#166534' : '#991b1b' }}>{publicVerify.statusLabel} <button type='button' onClick={() => speakPublicVerify(publicVerify)} style={{ marginLeft: '8px', padding: '3px 8px', background: '#091342', color: '#fde047', border: 0, borderRadius: '4px', fontSize: '11px', cursor: 'pointer', minHeight: 'auto' }}>🔊 Speak</button></div>
-                <div style={{ display: 'flex', gap: '14px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '14px', padding: '10px', background: '#f8fafc', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
-                  {st.photo_url && <img src={assetUrl(st.photo_url)} alt="Student" style={{ width: '96px', height: '110px', objectFit: 'cover', borderRadius: '6px', border: '2px solid #091342' }} />}
-                  <div style={{ flex: 1, fontSize: '13px', lineHeight: '1.6' }}>
-                    <div><b>Name:</b> {st.full_name}</div>
-                    <div><b>Reg No:</b> {st.reg_no} • <b>Gender:</b> {st.gender}</div>
-                    <div><b>Faculty:</b> {st.faculty_name}</div>
-                    <div><b>Programme:</b> {st.programme} ({st.year_of_study})</div>
-                  </div>
-                </div>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
-                  <thead><tr style={{ background: '#f1f5f9' }}><th style={{ padding: '6px', border: '1px solid #cbd5e1', textAlign: 'left' }}>Module</th><th style={{ padding: '6px', border: '1px solid #cbd5e1' }}>Date &amp; Room</th></tr></thead>
-                  <tbody>{(publicVerify.papers || []).map((p, idx) => <tr key={idx}><td style={{ padding: '6px', border: '1px solid #cbd5e1' }}><b>{p.module_code}</b> - {p.module_name}</td><td style={{ padding: '6px', border: '1px solid #cbd5e1' }}>{String(p.exam_date || '').slice(0, 10)} ({p.venue})</td></tr>)}</tbody>
-                </table>
-              </div>
-            )}
-            <button onClick={() => { window.history.replaceState({}, '', window.location.pathname); setPublicVerify(null); }} style={{ marginTop: '14px', width: '100%', padding: '10px', background: '#091342', color: '#fff', border: 0, borderRadius: '6px', fontWeight: '700' }}>Open Portal</button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-    if (publicVerify) {
-    const st = publicVerify.student;
-    return (
-      <div style={{ minHeight: '100vh', background: '#091342', padding: '18px 12px', fontFamily: 'Segoe UI, Arial, sans-serif' }}>
-        <div style={{ maxWidth: '620px', margin: '0 auto', background: '#fff', borderRadius: '12px', overflow: 'hidden', border: '3px solid #b59a3a' }}>
-          <div style={{ background: '#091342', color: '#fff', padding: '14px', textAlign: 'center', borderBottom: '4px solid #b59a3a' }}>
-            <img src="./seeta.logo.png" alt="Seeta" style={{ width: '54px', height: '54px', background: '#fff', borderRadius: '50%', padding: '4px' }} />
-            <div style={{ fontSize: '18px', fontWeight: '900' }}>SEETA UNIVERSITY</div>
-            <div style={{ fontSize: '12px', color: '#fde047', fontWeight: '700' }}>INSTANT PERMIT QR VERIFICATION</div>
-          </div>
-          <div style={{ padding: '18px' }}>
-            {publicVerify.loading ? <div style={{ textAlign: 'center', padding: '20px', fontWeight: '700' }}>Verifying Permit...</div> : !publicVerify.valid ? (
-              <div style={{ padding: '16px', background: '#fee2e2', border: '2px solid #dc2626', borderRadius: '8px', color: '#991b1b', textAlign: 'center', fontWeight: '800' }}>{publicVerify.error}</div>
-            ) : (
-              <div>
-                <div style={{ padding: '9px', borderRadius: '8px', textAlign: 'center', fontWeight: '900', marginBottom: '14px', background: publicVerify.eligible ? '#dcfce7' : '#fee2e2', color: publicVerify.eligible ? '#166534' : '#991b1b' }}>{publicVerify.statusLabel} <button type='button' onClick={() => speakPublicVerify(publicVerify)} style={{ marginLeft: '8px', padding: '3px 8px', background: '#091342', color: '#fde047', border: 0, borderRadius: '4px', fontSize: '11px', cursor: 'pointer', minHeight: 'auto' }}>🔊 Speak</button></div>
-                <div style={{ display: 'flex', gap: '14px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '14px', padding: '10px', background: '#f8fafc', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
-                  {st.photo_url && <img src={assetUrl(st.photo_url)} alt="Student" style={{ width: '96px', height: '110px', objectFit: 'cover', borderRadius: '6px', border: '2px solid #091342' }} />}
-                  <div style={{ flex: 1, fontSize: '13px', lineHeight: '1.6' }}>
-                    <div><b>Name:</b> {st.full_name}</div>
-                    <div><b>Reg No:</b> {st.reg_no} • <b>Gender:</b> {st.gender}</div>
-                    <div><b>Faculty:</b> {st.faculty_name}</div>
-                    <div><b>Programme:</b> {st.programme} ({st.year_of_study})</div>
-                  </div>
-                </div>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
-                  <thead><tr style={{ background: '#f1f5f9' }}><th style={{ padding: '6px', border: '1px solid #cbd5e1', textAlign: 'left' }}>Module</th><th style={{ padding: '6px', border: '1px solid #cbd5e1' }}>Date &amp; Room</th></tr></thead>
-                  <tbody>{(publicVerify.papers || []).map((p, idx) => <tr key={idx}><td style={{ padding: '6px', border: '1px solid #cbd5e1' }}><b>{p.module_code}</b> - {p.module_name}</td><td style={{ padding: '6px', border: '1px solid #cbd5e1' }}>{String(p.exam_date || '').slice(0, 10)} ({p.venue})</td></tr>)}</tbody>
-                </table>
-              </div>
-            )}
-            <button onClick={() => { window.history.replaceState({}, '', window.location.pathname); setPublicVerify(null); }} style={{ marginTop: '14px', width: '100%', padding: '10px', background: '#091342', color: '#fff', border: 0, borderRadius: '6px', fontWeight: '700' }}>Open Portal</button>
-          </div>
-        </div>
+          <button onClick={() => setAuth(null)} style={{ background: '#dc2626', color: '#fff', border: 0, padding: '8px 16px', borderRadius: '6px', fontWeight: '800', cursor: 'pointer', minHeight: '36px' }}>Sign Out</button>
+        </header>
+        <main style={{ maxWidth: '1220px', margin: '0 auto', padding: '18px 14px', position: 'relative', zIndex: 1 }}>
+          {auth.role === 'STUDENT' && <StudentPortal token={auth.token} />}
+          {auth.role === 'ADMIN' && <AdminDashboard token={auth.token} />}
+          {auth.role === 'INVIGILATOR' && <InvigilatorPortal token={auth.token} name={auth.name || auth.username} />}
+        </main>
       </div>
     );
   }
