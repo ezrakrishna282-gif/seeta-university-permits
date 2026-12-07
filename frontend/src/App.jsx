@@ -85,8 +85,6 @@ useEffect(() => {
         </nav>
         <div style={{ position: 'relative', zIndex: 1, maxWidth: '1120px', margin: '25px auto', padding: '0 20px' }}>
           <SafeBoundary>{auth.role === 'ADMIN' && <AdminDashboard token={auth.token} />}{auth.role === 'INVIGILATOR' && <InvigilatorPortal token={auth.token} name={auth.name} />}{auth.role === 'STUDENT' && <StudentPortal regNo={auth.regNo} token={auth.token} />}</SafeBoundary>
-          {auth.role === 'INVIGILATOR' && <InvigilatorPortal token={auth.token} name={auth.name} />}
-          {auth.role === 'STUDENT' && <StudentPortal regNo={auth.regNo} token={auth.token} />}
         </div>
       </div>
     );
