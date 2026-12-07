@@ -99,6 +99,43 @@ useEffect(() => {
       </div>
     );
   }
+    if (publicVerify) {
+    const st = publicVerify.student;
+    return (
+      <div style={{ minHeight: '100vh', background: '#091342', padding: '18px 12px', fontFamily: 'Segoe UI, Arial, sans-serif' }}>
+        <div style={{ maxWidth: '620px', margin: '0 auto', background: '#fff', borderRadius: '12px', overflow: 'hidden', border: '3px solid #b59a3a' }}>
+          <div style={{ background: '#091342', color: '#fff', padding: '14px', textAlign: 'center', borderBottom: '4px solid #b59a3a' }}>
+            <img src="./seeta.logo.png" alt="Seeta" style={{ width: '54px', height: '54px', background: '#fff', borderRadius: '50%', padding: '4px' }} />
+            <div style={{ fontSize: '18px', fontWeight: '900' }}>SEETA UNIVERSITY</div>
+            <div style={{ fontSize: '12px', color: '#fde047', fontWeight: '700' }}>INSTANT PERMIT QR VERIFICATION</div>
+          </div>
+          <div style={{ padding: '18px' }}>
+            {publicVerify.loading ? <div style={{ textAlign: 'center', padding: '20px', fontWeight: '700' }}>Verifying Permit...</div> : !publicVerify.valid ? (
+              <div style={{ padding: '16px', background: '#fee2e2', border: '2px solid #dc2626', borderRadius: '8px', color: '#991b1b', textAlign: 'center', fontWeight: '800' }}>{publicVerify.error}</div>
+            ) : (
+              <div>
+                <div style={{ padding: '9px', borderRadius: '8px', textAlign: 'center', fontWeight: '900', marginBottom: '14px', background: publicVerify.eligible ? '#dcfce7' : '#fee2e2', color: publicVerify.eligible ? '#166534' : '#991b1b' }}>{publicVerify.statusLabel}</div>
+                <div style={{ display: 'flex', gap: '14px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '14px', padding: '10px', background: '#f8fafc', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
+                  {st.photo_url && <img src={assetUrl(st.photo_url)} alt="Student" style={{ width: '96px', height: '110px', objectFit: 'cover', borderRadius: '6px', border: '2px solid #091342' }} />}
+                  <div style={{ flex: 1, fontSize: '13px', lineHeight: '1.6' }}>
+                    <div><b>Name:</b> {st.full_name}</div>
+                    <div><b>Reg No:</b> {st.reg_no} • <b>Gender:</b> {st.gender}</div>
+                    <div><b>Faculty:</b> {st.faculty_name}</div>
+                    <div><b>Programme:</b> {st.programme} ({st.year_of_study})</div>
+                  </div>
+                </div>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+                  <thead><tr style={{ background: '#f1f5f9' }}><th style={{ padding: '6px', border: '1px solid #cbd5e1', textAlign: 'left' }}>Module</th><th style={{ padding: '6px', border: '1px solid #cbd5e1' }}>Date &amp; Room</th></tr></thead>
+                  <tbody>{(publicVerify.papers || []).map((p, idx) => <tr key={idx}><td style={{ padding: '6px', border: '1px solid #cbd5e1' }}><b>{p.module_code}</b> - {p.module_name}</td><td style={{ padding: '6px', border: '1px solid #cbd5e1' }}>{String(p.exam_date || '').slice(0, 10)} ({p.venue})</td></tr>)}</tbody>
+                </table>
+              </div>
+            )}
+            <button onClick={() => { window.history.replaceState({}, '', window.location.pathname); setPublicVerify(null); }} style={{ marginTop: '14px', width: '100%', padding: '10px', background: '#091342', color: '#fff', border: 0, borderRadius: '6px', fontWeight: '700' }}>Open Portal</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
   if (showSplash) return (<div style={{position:'fixed',inset:0,background:'linear-gradient(135deg,#060d2e,#142878)',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',color:'#fff',fontFamily:'Segoe UI,sans-serif',zIndex:9999}}><img src='./seeta.logo.png' alt='Seeta University' style={{width:125,height:125,objectFit:'contain',background:'#fff',borderRadius:'50%',padding:10,boxShadow:'0 12px 35px rgba(0,0,0,0.45)',marginBottom:20}}/><div style={{fontSize:26,fontWeight:900,letterSpacing:1}}>SEETA UNIVERSITY</div><div style={{fontSize:13,color:'#fde047',fontWeight:700,marginTop:4}}>EXAMINATION PERMIT VERIFICATION SYSTEM</div><div style={{width:180,height:4,background:'rgba(255,255,255,0.2)',borderRadius:99,overflow:'hidden',marginTop:22}}><div style={{width:'100%',height:'100%',background:'#d4af37'}}/></div></div>); if (auth) {
     return (
       <div style={{ minHeight: '100vh', background: '#f0f4f8', position: 'relative' }}>
