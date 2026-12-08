@@ -110,9 +110,15 @@ const formatPermitQrText = (st, papersList = []) => {
   ].join('\n');
 };
 export default function StudentPortal({ regNo, token }) {
-  const [data, setData] = useState(null);
+    const [data, setData] = useState(() => {
+    try {
+      const cached = JSON.parse(localStorage.getItem('seeta_instant_permit_' + String(regNo || '').toUpperCase()) || 'null');
+      if (cached && cached.student) return cached;
+    } catch {}
+    return null;
+  });
   const [err, setErr] = useState('');
-  useEffect(() => { apiRequest('/api/student/' + encodeURIComponent(regNo), { token }).then(setData).catch(e => setErr(e.message || 'Connection error.')); }, [regNo, token]);
+  useEffect(() => { apiRequest('/api/student/' + encodeURIComponent(regNo), { token }).then(d => { setData(d); try { localStorage.setItem('seeta_instant_permit_' + String(regNo || '').toUpperCase(), JSON.stringify(d)); } catch {} }).catch(e => setErr(e.message || 'Connection error.')); }, [regNo, token]);
   if (err) return <div style={{ padding: '20px', background: '#fee2e2', color: '#991b1b', borderRadius: '8px', fontWeight: 'bold' }}>{err}</div>;
   if (!data) return <div>Loading Student Records...</div>;
   const { student: s } = data;

@@ -94,7 +94,11 @@ app.post('/api/portal/login', async (req,res) => {
   const s=rows[0];
   const valid=s.custom_password?p===s.custom_password:p.toUpperCase()===s.reg_no.toUpperCase();
   if(!valid)return res.status(401).json({error:'Invalid password.'});
-  res.json({token:jwt.sign({role:'STUDENT',regNo:s.reg_no},SECRET,{expiresIn:'4h'}),role:'STUDENT',regNo:s.reg_no,name:s.full_name});
+    const [loginPapers] = await pool.query('SELECT * FROM su_student_papers WHERE UPPER(reg_no)=UPPER(?) ORDER BY exam_date ASC, id ASC', [s.reg_no]);
+  const today = todayEAT();
+  const enrichedPapers = loginPapers.map(p => ({ ...p, paper_qr_token: buildPaperQrToken(s, p), is_expired: Boolean(String(p.exam_date || '').slice(0, 10) && String(p.exam_date || '').slice(0, 10) < today) }));
+  const sec = makePermitSecurity(s);
+  res.json({ token: jwt.sign({ role: 'STUDENT', regNo: s.reg_no }, SECRET, { expiresIn: '4h' }), role: 'STUDENT', regNo: s.reg_no, name: s.full_name, permitData: { student: { ...s, ...sec, policy: SU_FEE_POLICY, alerts: SU_ALERTS.filter(a => a.reg_no === s.reg_no) }, papers: enrichedPapers } });
 });
 
 app.post('/api/portal/change-password', async (req,res) => {
