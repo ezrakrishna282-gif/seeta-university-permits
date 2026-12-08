@@ -57,7 +57,7 @@ export default function InvigilatorPortal({ token, name }) {
       try {
         await html5QrCode.start(camConfig, { fps: 12, qrbox: { width: 230, height: 230 } }, onDecode, () => {});
       } catch {
-        await html5QrCode.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 220, height: 220 } }, onDecode, () => {});
+        await html5QrCode.start({ facingMode: 'environment' }, { fps: 15, qrbox: { width: 250, height: 250 } }, onDecode, () => {});
       }
     } catch (err) {
       setCameraActive(false);
