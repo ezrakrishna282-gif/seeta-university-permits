@@ -58,8 +58,14 @@ export default function AdminDashboard({ token }) {
   const allTimes = [...new Set(['08:30 AM - 11:30 AM', '09:00 AM - 12:00 PM', '02:00 PM - 05:00 PM', ...registry.modules.map(m => m.exam_time)].filter(Boolean))];
   const allMods = [...new Map([...registry.modules, ...registry.papers].filter(m => m.module_code).map(m => [m.module_code, m])).values()];
 
-      const syncAndCacheRegistry = (nextReg) => {
-    try { localStorage.setItem('seeta_admin_registry_cache', JSON.stringify(nextReg)); } catch {}
+        const syncAndCacheRegistry = (nextReg) => {
+    try {
+      const slim = {
+        ...nextReg,
+        students: (nextReg.students || []).map(s => ({ ...s, photo_url: (s.photo_url && s.photo_url.startsWith('data:')) ? '' : (s.photo_url || '') }))
+      };
+      localStorage.setItem('seeta_admin_registry_cache', JSON.stringify(slim));
+    } catch {}
     return nextReg;
   };
   const load = () => {
@@ -90,7 +96,7 @@ export default function AdminDashboard({ token }) {
     }).catch(e => setMsg(e.message));
     apiRequest('/api/reports/summary', { token }).then(d => { if (Array.isArray(d?.logs)) setLiveAudit(d.logs); }).catch(() => {});
   };
-  useEffect(() => { try { if (registry.students.length) localStorage.setItem('seeta_admin_registry_cache', JSON.stringify(registry)); } catch {} }, [registry]);
+  useEffect(() => { try { if (registry.students.length) syncAndCacheRegistry(registry); } catch {} }, [registry]);
   useEffect(() => { load(); apiRequest('/api/policy').then(d => { if (d?.minPercent >= 0) setFeePolicy(d); }).catch(() => {}); }, [token]);
 
   const saveTheme = (n) => { setTheme(n); localStorage.setItem('seeta_permit_theme', JSON.stringify(n)); setMsg('Permit theme updated.'); };
@@ -164,8 +170,16 @@ const saveBatchStudents = async (e) => {
           papers: papersToSend
         })
       });
-      if (resp?.student) newStudents.push(resp.student);
-      if (Array.isArray(resp?.papers)) newPapers.push(...resp.papers);
+            const total = Number(student.total_fees || 1850000);
+      const paid = Number(row.amount_paid ?? total);
+      const cleared = total <= 0 || ((paid / total) * 100) >= 60;
+      const fallbackStudent = { reg_no: cleanReg, full_name: cleanName, faculty_name: student.faculty_name, programme: student.programme, total_fees: total, amount_paid: paid, permit_status: cleared ? 1 : 0, fees_cleared: cleared ? 1 : 0, photo_url: row.photo_url || '', gender: row.gender || 'Male', academic_year: '2026/2027', year_of_study: student.year_of_study || 'Year 1' };
+      newStudents.push({ ...fallbackStudent, ...(resp?.student || {}), photo_url: row.photo_url || resp?.student?.photo_url || '' });
+      if (Array.isArray(resp?.papers) && resp.papers.length) {
+        newPapers.push(...resp.papers);
+      } else {
+        newPapers.push(...papersToSend.map((p, pidx) => ({ id: 'loc-' + Date.now() + '-' + pidx, reg_no: cleanReg, faculty_name: student.faculty_name, course_name: student.programme, ...p })));
+      }
     }
     const savedRegs = new Set(newStudents.map(x => String(x.reg_no).toUpperCase()));
     setRegistry(prev => syncAndCacheRegistry({

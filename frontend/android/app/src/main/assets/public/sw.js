@@ -1,4 +1,4 @@
-const CACHE = 'seeta-permits-sync-202612082003';
+const CACHE = 'seeta-permits-quotasafe-202612082013';
 self.addEventListener('install', e => { self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
