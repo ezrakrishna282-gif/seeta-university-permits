@@ -288,7 +288,7 @@ app.post('/api/invigilator/verify', async (req,res) => {
   await pool.query('UPDATE su_students SET attended_exam=1 WHERE reg_no=?', [s.reg_no]);
   await pool.query('INSERT INTO su_audit_logs (reg_no,qr_token,result,venue) VALUES (?,?,"APPROVED",?)', [s.reg_no, sec.security_serial, venue]);
   res.json({ valid: true, message: 'VALID PERMIT VERIFIED: ' + s.full_name + ' (' + s.reg_no + ')', student: { ...s, ...sec }, papers });
-}); });
+});
 
 app.post('/api/invigilator/reports', async (req,res) => { const r=req.body; await pool.query('INSERT INTO su_exam_reports (invigilator_name,faculty_name,module_code,module_name,venue,exam_date,present_count,absent_count,malpractice_notes,general_remarks) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',[r.invigilator_name,r.faculty_name,r.module_code,r.module_name,r.venue,r.exam_date,Number(r.present_count||0),Number(r.absent_count||0),r.malpractice_notes||'None',r.general_remarks||'Smooth']); res.json({message:'Exam report sent to the Academic Registrar.'}); });
 app.get('/api/admin/reports', async (req,res) => { const [rows]=await pool.query('SELECT * FROM su_exam_reports ORDER BY submitted_at DESC'); res.json(rows); });

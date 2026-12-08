@@ -55,9 +55,9 @@ export default function InvigilatorPortal({ token, name }) {
         }
       };
       try {
-        await html5QrCode.start(camConfig, { fps: 18, videoConstraints: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }, disableFlip: false; } }, onDecode, () => {});
+        await html5QrCode.start(camConfig, { fps: 18, videoConstraints: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }, disableFlip: false }, onDecode, () => {});
       } catch {
-        await html5QrCode.start({ facingMode: 'environment' }, { fps: 18, disableFlip: false; } }, onDecode, () => {});
+        await html5QrCode.start({ facingMode: 'environment' }, { fps: 18, disableFlip: false }, onDecode, () => {});
       }
     } catch (err) {
       setCameraActive(false);
