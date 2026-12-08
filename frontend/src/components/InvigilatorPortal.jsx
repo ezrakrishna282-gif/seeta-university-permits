@@ -32,7 +32,7 @@ export default function InvigilatorPortal({ token, name }) {
     } catch (error) {
       try { const cached = JSON.parse(localStorage.getItem('seeta_offline_roster') || '{}'); const hit = (cached.students || []).find(st => st.secure_qr_token === clean || (manualOverride && st.reg_no === clean.toUpperCase())); if (hit) { const ok = hit.permit_status === 1 || hit.permit_status === 2; setRes({ valid: ok, message: (ok ? 'OFFLINE VERIFIED: ' : 'OFFLINE HELD: ') + hit.security_serial, student: hit, papers: (cached.papers || []).filter(p => p.reg_no === hit.reg_no) }); announceResult(ok); } else { setRes({ valid: false, message: error.message }); announceResult(false); } } catch { setRes({ valid: false, message: error.message }); announceResult(false); }
     }
-    loadSummary(); apiRequest('/api/public/catalog', { token }).then(setCatalog).catch(() => {}); setTimeout(() => startPhoneCamera(), 350);
+    loadSummary();
   };
 
   const scanImageFile = async (e) => { const file = e.target.files?.[0]; if (!file) return; setCameraError(''); try { const qr = new Html5Qrcode('qr-file-reader'); const decoded = await qr.scanFile(file, true); setQrToken(decoded); await verifyCode(decoded); } catch (err) { setCameraError('Could not read QR code from photo. Ensure QR code is clear and well-lit.'); } e.target.value = ''; };
@@ -55,9 +55,9 @@ export default function InvigilatorPortal({ token, name }) {
         }
       };
       try {
-        await html5QrCode.start(camConfig, { fps: 12, qrbox: { width: 230, height: 230 } }, onDecode, () => {});
+        await html5QrCode.start(camConfig, { fps: 12, qrbox: (vw, vh) => { const s = Math.floor(Math.min(vw, vh) * 0.78); return { width: Math.max(200, s), height: Math.max(200, s) }; } }, onDecode, () => {});
       } catch {
-        await html5QrCode.start({ facingMode: 'environment' }, { fps: 15, qrbox: { width: 250, height: 250 } }, onDecode, () => {});
+        await html5QrCode.start({ facingMode: 'environment' }, { fps: 15, qrbox: (vw, vh) => { const s = Math.floor(Math.min(vw, vh) * 0.78); return { width: Math.max(200, s), height: Math.max(200, s) }; } }, onDecode, () => {});
       }
     } catch (err) {
       setCameraActive(false);
@@ -100,13 +100,8 @@ export default function InvigilatorPortal({ token, name }) {
 
       <div style={{ background: 'rgba(255,255,255,0.96)', padding: '22px', borderRadius: '8px' }}>
         <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:'8px',marginBottom:'10px'}}><h3 style={{ margin: 0, color: '#091342' }}>1. Live Camera QR Permit Scanner</h3><button type='button' onClick={() => setVoiceOn(v => !v)} style={{padding:'6px 10px',background:voiceOn?'#15803d':'#64748b',color:'#fff',border:0,borderRadius:'4px',fontSize:'12px',fontWeight:'bold',cursor:'pointer'}}>{voiceOn ? 'Voice: ON (Valid/Invalid)' : 'Voice: MUTED'}</button></div>
-        <div style={{ marginBottom: '12px' }}>
-          <label style={{ fontSize: '12px', fontWeight: 'bold', display: 'block', marginBottom: '4px' }}>Exam Paper / Module (Per-Session Anti-Passback):</label><input list='inv-dl-mod-codes' placeholder='Select or type Module Code (e.g. BCS2104)' value={examPaper} onChange={e => setExamPaper(e.target.value.toUpperCase())} style={{ width: '100%', padding: '8px', marginBottom: '8px', boxSizing: 'border-box' }} /><label style={{ fontSize: '12px', fontWeight: 'bold', display: 'block', marginBottom: '4px' }}>Exam Venue:</label>
-          <input list='inv-dl-venues' placeholder='Select or type Exam Venue' value={venue} onChange={e => setVenue(e.target.value.toUpperCase())} style={{ width: '100%', padding: '9px', boxSizing: 'border-box' }} />
-        </div>
-
         <div style={{ background: '#0f172a', borderRadius: '6px', padding: '10px', marginBottom: '12px', textAlign: 'center' }}>
-          <div id="qr-camera-box" style={{ width: '100%', minHeight: cameraActive ? '240px' : '0px' }}></div>
+          <div id="qr-camera-box" style={{ width: '100%', minHeight: cameraActive ? '290px' : '0px' }}></div>
           {!cameraActive ? (
             <button type="button" onClick={startPhoneCamera} style={{ padding: '10px 18px', background: '#16a34a', color: '#fff', border: 'none', borderRadius: '5px', fontWeight: 'bold', cursor: 'pointer' }}>
               Start Phone / Laptop Camera Scanner
@@ -132,7 +127,7 @@ export default function InvigilatorPortal({ token, name }) {
                 {res.student.photo_url && <img src={assetUrl(res.student.photo_url)} alt="Student" style={{ width: '70px', height: '80px', objectFit: 'cover', borderRadius: '4px', border: '1px solid #091342' }} />}
                 <div>
                   <div><strong>Name:</strong> {res.student.full_name}</div>
-                  <div><strong>Reg No:</strong> {res.student.reg_no}</div>
+                  <div><strong>Reg No:</strong> {res.student.reg_no} &nbsp;|&nbsp; <strong>Gender:</strong> {res.student.gender && res.student.gender !== 'M / F' ? res.student.gender : 'Male'}</div>
                   <div><strong>Programme:</strong> {res.student.programme}</div>
                   <div style={{background:'#091342',color:'#fde047',padding:'3px 8px',borderRadius:'4px',display:'inline-block',marginBottom:'4px'}}><strong>SECRET REGISTRY CODE:</strong> {res.student.security_serial}</div><div><strong>Status:</strong> {res.student.permit_status === 2 ? 'SPECIAL PERMIT' : 'CLEARED'}</div>
                   {res.papers?.map(paper => <div key={paper.id}><strong>{paper.module_code}:</strong> {paper.module_name} / {paper.venue} / {paper.exam_time}</div>)}
