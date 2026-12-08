@@ -236,7 +236,7 @@ app.post('/api/invigilator/verify', async (req,res) => {
   const fullRaw = String(req.body.qrToken || '').trim();
   const venue = String(req.body.venue || 'MAIN HALL').trim().toUpperCase();
   const manual = Boolean(req.body.manualOverride);
-  const tokMatch = fullRaw.match(/(SU-(?:SEC|PAPER)\|[A-Z0-9\/_-]+(?:\|[A-Z0-9\/_-]+)*)/i);
+  const lineMatch = fullRaw.match(/VERIFY-TOKEN:\s*([^\r\n]+)/i); const tokMatch = lineMatch ? [null, lineMatch[1].trim()] : fullRaw.match(/(SU-(?:SEC|PAPER)\|[^\s\r\n]+)/i);
   const raw = tokMatch ? tokMatch[1].toUpperCase() : fullRaw.toUpperCase();
   let regNo = raw, targetPaperId = null, targetModCode = null;
   const isPaper = raw.startsWith('SU-PAPER|');

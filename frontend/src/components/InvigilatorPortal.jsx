@@ -51,13 +51,13 @@ export default function InvigilatorPortal({ token, name }) {
           lastScanRef.current = decodedText;
           setQrToken(decodedText);
           verifyCode(decodedText);
-          setTimeout(() => { lastScanRef.current = ''; }, 3500);
+          setTimeout(() => { lastScanRef.current = ''; }, 2000);
         }
       };
       try {
-        await html5QrCode.start(camConfig, { fps: 12, qrbox: (vw, vh) => { const s = Math.floor(Math.min(vw, vh) * 0.78); return { width: Math.max(200, s), height: Math.max(200, s) }; } }, onDecode, () => {});
+        await html5QrCode.start(camConfig, { fps: 18, videoConstraints: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }, disableFlip: false; } }, onDecode, () => {});
       } catch {
-        await html5QrCode.start({ facingMode: 'environment' }, { fps: 15, qrbox: (vw, vh) => { const s = Math.floor(Math.min(vw, vh) * 0.78); return { width: Math.max(200, s), height: Math.max(200, s) }; } }, onDecode, () => {});
+        await html5QrCode.start({ facingMode: 'environment' }, { fps: 18, disableFlip: false; } }, onDecode, () => {});
       }
     } catch (err) {
       setCameraActive(false);
@@ -101,7 +101,7 @@ export default function InvigilatorPortal({ token, name }) {
       <div style={{ background: 'rgba(255,255,255,0.96)', padding: '22px', borderRadius: '8px' }}>
         <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:'8px',marginBottom:'10px'}}><h3 style={{ margin: 0, color: '#091342' }}>1. Live Camera QR Permit Scanner</h3><button type='button' onClick={() => setVoiceOn(v => !v)} style={{padding:'6px 10px',background:voiceOn?'#15803d':'#64748b',color:'#fff',border:0,borderRadius:'4px',fontSize:'12px',fontWeight:'bold',cursor:'pointer'}}>{voiceOn ? 'Voice: ON (Valid/Invalid)' : 'Voice: MUTED'}</button></div>
         <div style={{ background: '#0f172a', borderRadius: '6px', padding: '10px', marginBottom: '12px', textAlign: 'center' }}>
-          <div id="qr-camera-box" style={{ width: '100%', minHeight: cameraActive ? '290px' : '0px' }}></div>
+          <div style={{ color: "#fde047", fontSize: "11px", fontWeight: "800", letterSpacing: "0.5px", marginBottom: "6px" }}>{cameraActive ? "● SCANNER ACTIVE — HOLD PERMIT QR ANYWHERE IN CAMERA VIEW" : "CAMERA STANDBY"}</div><div id="qr-camera-box" style={{ width: '100%', minHeight: cameraActive ? '290px' : '0px' }}></div>
           {!cameraActive ? (
             <button type="button" onClick={startPhoneCamera} style={{ padding: '10px 18px', background: '#16a34a', color: '#fff', border: 'none', borderRadius: '5px', fontWeight: 'bold', cursor: 'pointer' }}>
               Start Phone / Laptop Camera Scanner
