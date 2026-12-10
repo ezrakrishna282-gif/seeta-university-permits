@@ -118,28 +118,18 @@ export default function StudentPortal({ regNo, token }) {
     return null;
   });
   const [err, setErr] = useState('');
-  useEffect(() => { apiRequest('/api/student/' + encodeURIComponent(regNo), { token }).then(d => { setData(d); try { localStorage.setItem('seeta_instant_permit_' + String(regNo || '').toUpperCase(), JSON.stringify(d)); } catch {} }).catch(e => { if (!data) setErr(e.message || 'Connection error.'); }); }, [regNo, token]);
+  useEffect(() => { apiRequest('/api/student/' + encodeURIComponent(regNo), { token }).then(d => { if (!d || !d.student) return; setData(d); try { localStorage.setItem('seeta_instant_permit_' + String(regNo || '').toUpperCase(), JSON.stringify(d)); } catch {} }).catch(e => { if (!data) setErr(e.message || 'Connection error.'); }); }, [regNo, token]);
   if (err) return <div style={{ padding: '20px', background: '#fee2e2', color: '#991b1b', borderRadius: '8px', fontWeight: 'bold' }}>{err}</div>;
   if (!data) return <div>Loading Student Records...</div>;
-  const { student: s } = data;
+  const s = data?.student || { reg_no: regNo, full_name: regNo, permit_status: 1 };
   const papers = Array.isArray(data.papers) ? data.papers : Array.isArray(data.courses) ? data.courses : [];
-  const billed = Number(s.total_fees || 1850000), paid = Number(s.amount_paid || 0), balance = Math.max(0, billed - paid);
-  const eligible = s.permit_status === 1 || s.permit_status === 2;
+  const billed = Number(s?.total_fees || 1850000), paid = Number(s?.amount_paid || 0), balance = Math.max(0, billed - paid);
+  const eligible = s?.permit_status === 1 || s?.permit_status === 2;
   const theme = getPermitTheme(s.reg_no), bColor = theme.borderColor || '#091342';
   return (
     <div>
       <style>{`@media print { @page { size: A4 landscape; margin: 8mm; } html, body { visibility: hidden !important; background: #fff !important; } .official-permit, .official-permit * { visibility: visible !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; } .official-permit { position: fixed !important; left: 0 !important; top: 0 !important; width: 100% !important; min-width: 0 !important; max-width: 100% !important; box-sizing: border-box !important; margin: 0 !important; padding: 16px !important; box-shadow: none !important; } .no-print { display: none !important; } }`}</style>
-      <div className="no-print" style={{ background: 'rgba(255,255,255,0.96)', padding: '20px', borderRadius: '8px', marginBottom: '20px', borderLeft: '6px solid ' + (eligible ? '#16a34a' : '#dc2626') }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-          <h3 style={{ margin: 0, color: '#091342' }}>Student Academic &amp; Financial Clearance Details</h3>{Array.isArray(s.alerts) && s.alerts.length > 0 && <div style={{fontSize:'12px',background:'#eff6ff',color:'#1e3a8a',padding:'6px 10px',borderRadius:'4px',border:'1px solid #bfdbfe'}}>{s.alerts[0].message}</div>}
-          <span style={{ padding: '5px 12px', borderRadius: '20px', fontSize: '12px', fontWeight: 'bold', background: eligible ? '#dcfce7' : '#fee2e2', color: eligible ? '#14532d' : '#991b1b' }}>{s.permit_status === 2 ? 'SPECIAL OVERRIDE PERMIT' : eligible ? 'ELIGIBLE - CLEARED' : 'NOT ELIGIBLE / SUSPENDED'}</span>
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
-          <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '6px', border: '1px solid #e2e8f0' }}><small>TOTAL TUITION</small><h3 style={{ margin: '4px 0 0', color: '#091342' }}>UGX {billed.toLocaleString()}</h3></div>
-          <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '6px', border: '1px solid #e2e8f0' }}><small>AMOUNT PAID ({billed > 0 ? Math.round((paid / billed) * 100) : 100}% • Min {s.policy?.minPercent ?? 60}%)</small><h3 style={{ margin: '4px 0 0', color: '#15803d' }}>UGX {paid.toLocaleString()}</h3></div>
-          <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '6px', border: '1px solid #e2e8f0' }}><small>BALANCE</small><h3 style={{ margin: '4px 0 0', color: balance > 0 ? '#dc2626' : '#091342' }}>UGX {balance.toLocaleString()}</h3></div>
-        </div>
-      </div>
+      {/* FIN_MOVED_BELOW */}
       {!eligible ? <div style={{ padding: '20px', background: '#fee2e2', color: '#991b1b', borderRadius: '8px' }}><strong>Status: NOT ELIGIBLE / PERMIT SUSPENDED</strong> (Balance: UGX {balance.toLocaleString()})</div> : (
         <div>
           <div className="no-print" style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '16px' }}>
@@ -149,7 +139,7 @@ export default function StudentPortal({ regNo, token }) {
           <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: '8px' }}>
             <div className="official-permit" style={{ background: theme.bgColor || '#ffffff', border: '3px double ' + bColor, borderRadius: '6px', padding: '22px 26px', minWidth: '820px', maxWidth: '940px', margin: '0 auto', position: 'relative', color: '#111827', fontFamily: 'Segoe UI, Arial, sans-serif' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '10px' }}>
-                <div style={{ width: '140px' }}><span style={{ display: 'inline-block', padding: '4px 10px', borderRadius: '4px', background: 'rgba(255,255,255,0.85)', border: '1px solid ' + bColor, fontSize: '11px', fontWeight: 'bold', color: '#15803d' }}>{s.permit_status === 2 ? 'SPECIAL OVERRIDE' : 'VERIFIED CLEARED'}</span></div>
+                <div style={{ width: '140px' }}><span style={{ display: 'inline-block', padding: '4px 10px', borderRadius: '4px', background: 'rgba(255,255,255,0.85)', border: '1px solid ' + bColor, fontSize: '11px', fontWeight: 'bold', color: '#15803d' }}>{s?.permit_status === 2 ? 'SPECIAL OVERRIDE' : 'VERIFIED CLEARED'}</span></div>
                 <div style={{ textAlign: 'center', flex: 1 }}>
                   <img src="./seeta.logo.png" alt="Seeta Logo" style={{ width: '68px', height: '64px', objectFit: 'contain', display: 'block', margin: '0 auto 4px' }} />
                   <div style={{ fontSize: '18px', fontWeight: '900', color: bColor }}>SEETA UNIVERSITY</div>
@@ -185,6 +175,17 @@ export default function StudentPortal({ regNo, token }) {
           </div>
         </div>
       )}
+<div className="no-print" style={{ background: 'rgba(255,255,255,0.96)', padding: '20px', borderRadius: '8px', marginBottom: '20px', borderLeft: '6px solid ' + (eligible ? '#16a34a' : '#dc2626') }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+          <h3 style={{ margin: 0, color: '#091342' }}>Student Academic &amp; Financial Clearance Details</h3>{Array.isArray(s.alerts) && s.alerts.length > 0 && <div style={{fontSize:'12px',background:'#eff6ff',color:'#1e3a8a',padding:'6px 10px',borderRadius:'4px',border:'1px solid #bfdbfe'}}>{s.alerts[0].message}</div>}
+          <span style={{ padding: '5px 12px', borderRadius: '20px', fontSize: '12px', fontWeight: 'bold', background: eligible ? '#dcfce7' : '#fee2e2', color: eligible ? '#14532d' : '#991b1b' }}>{s?.permit_status === 2 ? 'SPECIAL OVERRIDE PERMIT' : eligible ? 'ELIGIBLE - CLEARED' : 'NOT ELIGIBLE / SUSPENDED'}</span>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
+          <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '6px', border: '1px solid #e2e8f0' }}><small>TOTAL TUITION</small><h3 style={{ margin: '4px 0 0', color: '#091342' }}>UGX {billed.toLocaleString()}</h3></div>
+          <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '6px', border: '1px solid #e2e8f0' }}><small>AMOUNT PAID ({billed > 0 ? Math.round((paid / billed) * 100) : 100}% • Min {s.policy?.minPercent ?? 60}%)</small><h3 style={{ margin: '4px 0 0', color: '#15803d' }}>UGX {paid.toLocaleString()}</h3></div>
+          <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '6px', border: '1px solid #e2e8f0' }}><small>BALANCE</small><h3 style={{ margin: '4px 0 0', color: balance > 0 ? '#dc2626' : '#091342' }}>UGX {balance.toLocaleString()}</h3></div>
+        </div>
+      </div>
     </div>
   );
 }
