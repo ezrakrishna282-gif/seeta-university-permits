@@ -126,11 +126,52 @@ const uploadRowPhoto = async (e, idx) => {
 const applyPolicy = async (phaseName, minPercent) => {
   try { const r = await apiRequest('/api/admin/policy', { token, method: 'POST', body: JSON.stringify({ phaseName, minPercent: Number(minPercent) }) }); if (r.policy) setFeePolicy(r.policy); setMsg(r.message); load(); } catch (e) { setMsg(e.message); }
 };
-const payWebhook = async () => {
-  const reg_no = prompt('Student Reg No:'); if (!reg_no) return;
-  const amount = Number(prompt('Payment UGX:') || 0); if (!amount) return;
-  const provider = prompt('Channel (SCHOOLPAY / MTN MOMO / BANK):', 'SCHOOLPAY') || 'SCHOOLPAY';
-  try { const r = await apiRequest('/api/finance/payment-webhook', { token, method: 'POST', body: JSON.stringify({ reg_no, amount, provider }) }); setMsg(r.message); load(); } catch (e) { setMsg(e.message); }
+const [showFinance, setShowFinance] = useState(false);
+const [selectedFinReg, setSelectedFinReg] = useState('');
+const [finSearch, setFinSearch] = useState('');
+const [finForm, setFinForm] = useState({ reg_no: '', amount: '', provider: 'MTN MoMo', payment_date: new Date().toISOString().slice(0, 10) });
+const [payLedger, setPayLedger] = useState(() => {
+  try { return JSON.parse(localStorage.getItem('seeta_payment_ledger') || '[]'); } catch { return []; }
+});
+const openFinancePortal = async () => {
+  setShowFinance(v => !v);
+  try {
+    const d = await apiRequest('/api/finance/ledger', { token });
+    if (Array.isArray(d?.payments) && d.payments.length) {
+      setPayLedger(prev => {
+        const merged = [...d.payments, ...prev.filter(x => !d.payments.some(y => y.tx_ref === x.tx_ref))].slice(0, 200);
+        try { localStorage.setItem('seeta_payment_ledger', JSON.stringify(merged)); } catch {}
+        return merged;
+      });
+    }
+  } catch {}
+};
+const recordAutoPayment = async (e) => {
+  e.preventDefault();
+  const rNo = String(finForm.reg_no || '').trim().toUpperCase();
+  const amt = Number(finForm.amount || 0);
+  if (!rNo || amt <= 0) { setMsg('Select a student and enter a valid payment amount.'); return; }
+  const target = registry.students.find(s => String(s.reg_no || '').trim().toUpperCase() === rNo);
+  const txRef = 'TX-' + Date.now();
+  const pDate = finForm.payment_date || new Date().toISOString().slice(0, 10);
+  const prov = finForm.provider || 'MTN MoMo';
+  if (target) {
+    const newPaid = Number(target.amount_paid || 0) + amt;
+    const tot = Number(target.total_fees || 1850000);
+    const pct = tot > 0 ? (newPaid / tot) * 100 : 100;
+    const newStatus = Number(target.permit_status) === 2 ? 2 : (pct >= Number(feePolicy.minPercent || 60) ? 1 : 0);
+    const rec = { id: txRef, tx_ref: txRef, reg_no: target.reg_no, full_name: target.full_name, amount: amt, total_paid: newPaid, total_fees: tot, payment_date: pDate, provider: prov, permit_status: newStatus };
+    setPayLedger(prev => { const next = [rec, ...prev].slice(0, 200); try { localStorage.setItem('seeta_payment_ledger', JSON.stringify(next)); } catch {} return next; });
+    setRegistry(p => syncAndCacheRegistry({ ...p, students: p.students.map(x => x.reg_no === target.reg_no ? { ...x, amount_paid: newPaid, permit_status: newStatus } : x) }));
+    setSelectedFinReg(target.reg_no);
+    setMsg('Recorded UGX ' + amt.toLocaleString() + ' via ' + prov + ' (' + pDate + ') for ' + target.full_name + ' - Eligibility: ' + (newStatus ? 'CLEARED' : 'HELD'));
+  }
+  setFinForm({ ...finForm, amount: '' });
+  try {
+    const r = await apiRequest('/api/finance/payment-webhook', { token, method: 'POST', body: JSON.stringify({ reg_no: rNo, amount: amt, provider: prov, payment_date: pDate, tx_ref: txRef }) });
+    if (r?.message) setMsg(r.message);
+    load();
+  } catch {}
 };
 const saveBulkModules = async (e) => {
   e.preventDefault();
@@ -255,12 +296,139 @@ const exportCsv = () => {
           ))}
         </div>
         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-          <button type="button" onClick={payWebhook} style={{ background: '#0f766e', color: '#fff', border: 0, padding: '7px 11px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', cursor: 'pointer', minHeight: '34px' }}>+ MoMo / Bank</button>
+          <button type="button" onClick={openFinancePortal} style={{ background: '#0f766e', color: '#fff', border: 0, padding: '7px 11px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', cursor: 'pointer', minHeight: '34px' }}>MoMo / Bank Finance</button>
           <button type="button" onClick={exportCsv} style={{ background: '#b59a3a', color: '#091342', border: 0, padding: '7px 11px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', cursor: 'pointer', minHeight: '34px' }}>Export CSV</button>
           <button type="button" onClick={() => setShowTheme(v => !v)} style={{ background: '#f8fafc', border: '1px solid #cbd5e1', padding: '7px 11px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', cursor: 'pointer', minHeight: '34px' }}>Theme</button>
         </div>
       </div>
 
+      {showFinance && (() => {
+        const st = registry.students.find(s => String(s.reg_no || '').toUpperCase() === String(selectedFinReg || finForm.reg_no || '').toUpperCase());
+        const tot = st ? Number(st.total_fees || 1850000) : 0;
+        const paid = st ? Number(st.amount_paid || 0) : 0;
+        const bal = Math.max(0, tot - paid);
+        const pct = tot > 0 ? Math.min(100, Math.round((paid / tot) * 100)) : 100;
+        const ok = st ? Number(st.permit_status) > 0 : false;
+        return (
+          <div style={{ ...card, borderTop: '4px solid #0f766e', display: 'grid', gap: '12px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', borderBottom: '1px solid #e2e8f0', paddingBottom: '8px' }}>
+              <div><h3 style={{ margin: 0, color: '#091342', fontSize: '16px' }}>MoMo &amp; Bank Student Tuition Ledger</h3><small style={{ color: '#475569' }}>Click any student to inspect Photo, Name, Reg No &amp; Tuition Status, or record a payment to auto-update eligibility.</small></div>
+              <button type="button" onClick={() => setShowFinance(false)} style={{ background: '#f1f5f9', border: 0, padding: '6px 12px', borderRadius: '6px', fontWeight: '700', cursor: 'pointer', minHeight: '32px' }}>Close Finance</button>
+            </div>
+            {st && (
+              <div style={{ display: 'flex', gap: '14px', alignItems: 'center', flexWrap: 'wrap', background: '#f8fafc', padding: '12px', borderRadius: '8px', border: '2px solid #091342' }}>
+                {st.photo_url ? <img src={assetUrl(st.photo_url)} alt="" style={{ width: '74px', height: '84px', objectFit: 'cover', borderRadius: '6px', border: '2px solid #091342' }} /> : <div style={{ width: '74px', height: '84px', borderRadius: '6px', border: '2px solid #091342', background: '#e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: '800' }}>NO PHOTO</div>}
+                <div style={{ flex: 1, minWidth: '220px', fontSize: '13px', lineHeight: '1.6' }}>
+                  <div style={{ fontSize: '15px', fontWeight: '900', color: '#091342' }}>{st.full_name}</div>
+                  <div><b>Reg No:</b> {st.reg_no} | <b>Gender:</b> {st.gender || 'Male'} | <b>Course:</b> {st.programme}</div>
+                  <div><b>Total Tuition:</b> UGX {tot.toLocaleString()} | <b style={{ color: '#15803d' }}>Paid: UGX {paid.toLocaleString()} ({pct}%)</b> | <b style={{ color: bal > 0 ? '#dc2626' : '#15803d' }}>Balance: UGX {bal.toLocaleString()}</b></div>
+                  <div style={{ marginTop: '4px' }}><span style={{ padding: '2px 8px', borderRadius: '4px', fontWeight: '800', fontSize: '11px', background: ok ? '#dcfce7' : '#fee2e2', color: ok ? '#15803d' : '#dc2626' }}>{Number(st.permit_status) === 2 ? 'SPECIAL OVERRIDE' : ok ? 'ELIGIBLE / CLEARED' : 'HELD (BELOW ' + feePolicy.minPercent + '%)'}</span></div>
+                </div>
+              </div>
+            )}
+            <form onSubmit={recordAutoPayment} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: '8px', background: '#f0fdf4', padding: '10px', borderRadius: '8px', border: '1px solid #86efac', alignItems: 'end' }}>
+              <div><label style={lbl}>Student Reg No *</label><input style={inp} list="dl-fin-students" placeholder="Select or Type Reg No" value={finForm.reg_no} onChange={e => { const v = e.target.value.toUpperCase(); setFinForm({ ...finForm, reg_no: v }); setSelectedFinReg(v); }} required /><datalist id="dl-fin-students">{registry.students.map(s => <option key={s.reg_no} value={s.reg_no}>{s.full_name}</option>)}</datalist></div>
+              <div><label style={lbl}>Amount Paid (UGX) *</label><input style={inp} type="number" min={1} placeholder="e.g. 500000" value={finForm.amount} onChange={e => setFinForm({ ...finForm, amount: e.target.value })} required /></div>
+              <div><label style={lbl}>Means of Payment *</label><select style={inp} value={finForm.provider} onChange={e => setFinForm({ ...finForm, provider: e.target.value })}><option value="MTN MoMo">MTN MoMo</option><option value="Airtel Money">Airtel Money</option><option value="SchoolPay">SchoolPay</option><option value="Stanbic Bank">Stanbic Bank</option><option value="Centenary Bank">Centenary Bank</option><option value="DFCU Bank">DFCU Bank</option></select></div>
+              <div><label style={lbl}>Payment Date *</label><input style={inp} type="date" value={finForm.payment_date} onChange={e => setFinForm({ ...finForm, payment_date: e.target.value })} required /></div>
+              <button type="submit" style={{ background: '#0f766e', color: '#fff', border: 0, padding: '9px 14px', borderRadius: '6px', fontWeight: '800', fontSize: '12px', cursor: 'pointer', minHeight: '36px' }}>Record Payment &amp; Auto-Update</button>
+            </form>
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', flexWrap: 'wrap', gap: '6px' }}>
+                <strong style={{ fontSize: '13px', color: '#091342' }}>Click Any Student to Inspect Photo &amp; Tuition Status ({registry.students.length})</strong>
+                <input style={{ ...inp, maxWidth: '240px', padding: '5px 8px' }} placeholder="Search student name or reg no..." value={finSearch} onChange={e => setFinSearch(e.target.value)} />
+              </div>
+              <div style={{ display: 'grid', gap: '6px', maxHeight: '210px', overflowY: 'auto' }}>
+                {registry.students.filter(s => !finSearch || [s.full_name, s.reg_no].join(' ').toLowerCase().includes(finSearch.toLowerCase())).map(s => {
+                  const sTot = Number(s.total_fees || 1850000), sPaid = Number(s.amount_paid || 0), sPct = sTot > 0 ? Math.min(100, Math.round((sPaid / sTot) * 100)) : 100, sOk = Number(s.permit_status) > 0, act = String(selectedFinReg).toUpperCase() === String(s.reg_no).toUpperCase();
+                  return (
+                    <div key={s.reg_no} onClick={() => { setSelectedFinReg(s.reg_no); setFinForm({ ...finForm, reg_no: s.reg_no }); }} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', padding: '8px 10px', borderRadius: '6px', border: act ? '2px solid #091342' : '1px solid #cbd5e1', background: act ? '#eff6ff' : '#fff', cursor: 'pointer', flexWrap: 'wrap' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                        {s.photo_url ? <img src={assetUrl(s.photo_url)} alt="" style={{ width: '36px', height: '42px', objectFit: 'cover', borderRadius: '4px', border: '1px solid #091342' }} /> : <div style={{ width: '36px', height: '42px', borderRadius: '4px', background: '#e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '9px', fontWeight: '700' }}>IMG</div>}
+                        <div><div style={{ fontWeight: '800', fontSize: '13px', color: '#091342' }}>{s.full_name}</div><small style={{ color: '#475569' }}>{s.reg_no}</small></div>
+                      </div>
+                      <div style={{ fontSize: '12px', textAlign: 'right' }}><div><b>Paid:</b> UGX {sPaid.toLocaleString()} / {sTot.toLocaleString()} ({sPct}%)</div><span style={{ fontWeight: '800', color: sOk ? '#15803d' : '#dc2626' }}>{Number(s.permit_status) === 2 ? 'SPECIAL OVERRIDE' : sOk ? 'CLEARED' : 'HELD'}</span></div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+            <div>
+              <strong style={{ fontSize: '13px', color: '#091342', display: 'block', marginBottom: '6px' }}>Recorded Payment Transactions History ({payLedger.length})</strong>
+              <div style={{ display: 'grid', gap: '4px', maxHeight: '170px', overflowY: 'auto' }}>
+                {payLedger.length === 0 ? <div style={{ padding: '10px', background: '#f8fafc', borderRadius: '6px', color: '#64748b', fontSize: '12px' }}>No MoMo or Bank payments recorded yet.</div> : payLedger.map((p, i) => (
+                  <div key={p.tx_ref || i} onClick={() => setSelectedFinReg(p.reg_no)} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', padding: '7px 10px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '6px', fontSize: '12px', cursor: 'pointer' }}>
+                    <div><b>{p.payment_date}</b> - <b>{p.full_name}</b> ({p.reg_no})</div>
+                    <div><b>UGX {Number(p.amount || 0).toLocaleString()}</b> via <b>{p.provider}</b> ({p.tx_ref}) - <b style={{ color: Number(p.permit_status) > 0 ? '#15803d' : '#dc2626' }}>{Number(p.permit_status) > 0 ? 'CLEARED' : 'HELD'}</b></div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+      {showFinance && (() => {
+        const st = registry.students.find(s => String(s.reg_no || '').toUpperCase() === String(selectedFinReg || finForm.reg_no || '').toUpperCase());
+        const tot = st ? Number(st.total_fees || 1850000) : 0, paid = st ? Number(st.amount_paid || 0) : 0, bal = Math.max(0, tot - paid);
+        const pct = tot > 0 ? Math.min(100, Math.round((paid / tot) * 100)) : 100, ok = st ? Number(st.permit_status) > 0 : false;
+        return (
+          <div style={{ ...card, borderTop: '4px solid #0f766e', display: 'grid', gap: '12px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', borderBottom: '1px solid #e2e8f0', paddingBottom: '8px' }}>
+              <div><h3 style={{ margin: 0, color: '#091342', fontSize: '16px' }}>MoMo &amp; Bank Student Tuition Ledger</h3><small style={{ color: '#475569' }}>Click any student to inspect Photo, Name, Reg No &amp; Tuition Status, or record a payment to auto-update eligibility.</small></div>
+              <button type="button" onClick={() => setShowFinance(false)} style={{ background: '#f1f5f9', border: 0, padding: '6px 12px', borderRadius: '6px', fontWeight: '700', cursor: 'pointer', minHeight: '32px' }}>Close Finance</button>
+            </div>
+            {st && (
+              <div style={{ display: 'flex', gap: '14px', alignItems: 'center', flexWrap: 'wrap', background: '#f8fafc', padding: '12px', borderRadius: '8px', border: '2px solid #091342' }}>
+                {st.photo_url ? <img src={assetUrl(st.photo_url)} alt="" style={{ width: '74px', height: '84px', objectFit: 'cover', borderRadius: '6px', border: '2px solid #091342' }} /> : <div style={{ width: '74px', height: '84px', borderRadius: '6px', border: '2px solid #091342', background: '#e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: '800' }}>NO PHOTO</div>}
+                <div style={{ flex: 1, minWidth: '220px', fontSize: '13px', lineHeight: '1.6' }}>
+                  <div style={{ fontSize: '15px', fontWeight: '900', color: '#091342' }}>{st.full_name}</div>
+                  <div><b>Reg No:</b> {st.reg_no} | <b>Gender:</b> {st.gender || 'Male'} | <b>Course:</b> {st.programme}</div>
+                  <div><b>Total Tuition:</b> UGX {tot.toLocaleString()} | <b style={{ color: '#15803d' }}>Paid: UGX {paid.toLocaleString()} ({pct}%)</b> | <b style={{ color: bal > 0 ? '#dc2626' : '#15803d' }}>Balance: UGX {bal.toLocaleString()}</b></div>
+                  <div style={{ marginTop: '4px' }}><span style={{ padding: '2px 8px', borderRadius: '4px', fontWeight: '800', fontSize: '11px', background: ok ? '#dcfce7' : '#fee2e2', color: ok ? '#15803d' : '#dc2626' }}>{Number(st.permit_status) === 2 ? 'SPECIAL OVERRIDE' : ok ? 'ELIGIBLE / CLEARED' : 'HELD (BELOW ' + feePolicy.minPercent + '%)'}</span></div>
+                </div>
+              </div>
+            )}
+            <form onSubmit={recordAutoPayment} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: '8px', background: '#f0fdf4', padding: '10px', borderRadius: '8px', border: '1px solid #86efac', alignItems: 'end' }}>
+              <div><label style={lbl}>Student Reg No *</label><input style={inp} list="dl-fin-students" placeholder="Select or Type Reg No" value={finForm.reg_no} onChange={e => { const v = e.target.value.toUpperCase(); setFinForm({ ...finForm, reg_no: v }); setSelectedFinReg(v); }} required /><datalist id="dl-fin-students">{registry.students.map(s => <option key={s.reg_no} value={s.reg_no}>{s.full_name}</option>)}</datalist></div>
+              <div><label style={lbl}>Amount Paid (UGX) *</label><input style={inp} type="number" min={1} placeholder="e.g. 500000" value={finForm.amount} onChange={e => setFinForm({ ...finForm, amount: e.target.value })} required /></div>
+              <div><label style={lbl}>Means of Payment *</label><select style={inp} value={finForm.provider} onChange={e => setFinForm({ ...finForm, provider: e.target.value })}><option value="MTN MoMo">MTN MoMo</option><option value="Airtel Money">Airtel Money</option><option value="SchoolPay">SchoolPay</option><option value="Stanbic Bank">Stanbic Bank</option><option value="Centenary Bank">Centenary Bank</option><option value="DFCU Bank">DFCU Bank</option></select></div>
+              <div><label style={lbl}>Payment Date *</label><input style={inp} type="date" value={finForm.payment_date} onChange={e => setFinForm({ ...finForm, payment_date: e.target.value })} required /></div>
+              <button type="submit" style={{ background: '#0f766e', color: '#fff', border: 0, padding: '9px 14px', borderRadius: '6px', fontWeight: '800', fontSize: '12px', cursor: 'pointer', minHeight: '36px' }}>Record Payment &amp; Auto-Update</button>
+            </form>
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', flexWrap: 'wrap', gap: '6px' }}>
+                <strong style={{ fontSize: '13px', color: '#091342' }}>Click Any Student to Inspect Photo &amp; Tuition Status ({registry.students.length})</strong>
+                <input style={{ ...inp, maxWidth: '240px', padding: '5px 8px' }} placeholder="Search student name or reg no..." value={finSearch} onChange={e => setFinSearch(e.target.value)} />
+              </div>
+              <div style={{ display: 'grid', gap: '6px', maxHeight: '210px', overflowY: 'auto' }}>
+                {registry.students.filter(s => !finSearch || [s.full_name, s.reg_no].join(' ').toLowerCase().includes(finSearch.toLowerCase())).map(s => {
+                  const sTot = Number(s.total_fees || 1850000), sPaid = Number(s.amount_paid || 0), sPct = sTot > 0 ? Math.min(100, Math.round((sPaid / sTot) * 100)) : 100, sOk = Number(s.permit_status) > 0, act = String(selectedFinReg).toUpperCase() === String(s.reg_no).toUpperCase();
+                  return (
+                    <div key={s.reg_no} onClick={() => { setSelectedFinReg(s.reg_no); setFinForm({ ...finForm, reg_no: s.reg_no }); }} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', padding: '8px 10px', borderRadius: '6px', border: act ? '2px solid #091342' : '1px solid #cbd5e1', background: act ? '#eff6ff' : '#fff', cursor: 'pointer', flexWrap: 'wrap' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                        {s.photo_url ? <img src={assetUrl(s.photo_url)} alt="" style={{ width: '36px', height: '42px', objectFit: 'cover', borderRadius: '4px', border: '1px solid #091342' }} /> : <div style={{ width: '36px', height: '42px', borderRadius: '4px', background: '#e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '9px', fontWeight: '700' }}>IMG</div>}
+                        <div><div style={{ fontWeight: '800', fontSize: '13px', color: '#091342' }}>{s.full_name}</div><small style={{ color: '#475569' }}>{s.reg_no}</small></div>
+                      </div>
+                      <div style={{ fontSize: '12px', textAlign: 'right' }}><div><b>Paid:</b> UGX {sPaid.toLocaleString()} / {sTot.toLocaleString()} ({sPct}%)</div><span style={{ fontWeight: '800', color: sOk ? '#15803d' : '#dc2626' }}>{Number(s.permit_status) === 2 ? 'SPECIAL OVERRIDE' : sOk ? 'CLEARED' : 'HELD'}</span></div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+            <div>
+              <strong style={{ fontSize: '13px', color: '#091342', display: 'block', marginBottom: '6px' }}>Recorded Payment Transactions History ({payLedger.length})</strong>
+              <div style={{ display: 'grid', gap: '4px', maxHeight: '170px', overflowY: 'auto' }}>
+                {payLedger.length === 0 ? <div style={{ padding: '10px', background: '#f8fafc', borderRadius: '6px', color: '#64748b', fontSize: '12px' }}>No MoMo or Bank payments recorded yet.</div> : payLedger.map((p, i) => (
+                  <div key={p.tx_ref || i} onClick={() => setSelectedFinReg(p.reg_no)} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', padding: '7px 10px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '6px', fontSize: '12px', cursor: 'pointer' }}>
+                    <div><b>{p.payment_date}</b> - <b>{p.full_name}</b> ({p.reg_no})</div>
+                    <div><b>UGX {Number(p.amount || 0).toLocaleString()}</b> via <b>{p.provider}</b> ({p.tx_ref}) - <b style={{ color: Number(p.permit_status) > 0 ? '#15803d' : '#dc2626' }}>{Number(p.permit_status) > 0 ? 'CLEARED' : 'HELD'}</b></div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
       {showTheme && (
         <div style={{ ...card, display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
           <strong style={{ fontSize: '13px' }}>Permit Colors:</strong>
