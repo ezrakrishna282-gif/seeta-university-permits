@@ -55,7 +55,7 @@ useEffect(() => {
     return () => { active = false; window.clearInterval(timer); };
   }, []);
 
-  const switchCard = (p) => { setPanel(p); setMode('LOGIN'); if (busy) return; setMsg({ err: false, text: '' }); setBusy(true); setUsername(''); setInvigilatorName(''); setPassword(''); setNewPassword(''); setVerifyVal(''); };
+  const switchCard = (p) => { setPanel(p); setMode('LOGIN'); setBusy(false); setMsg({ err: false, text: '' }); setUsername(''); setInvigilatorName(''); setPassword(''); setNewPassword(''); setVerifyVal(''); };
 
     const submitForm = async (e) => {
     e.preventDefault();
@@ -88,7 +88,8 @@ useEffect(() => {
         const regCache = JSON.parse(localStorage.getItem('seeta_admin_registry_cache') || 'null');
         const catCache = JSON.parse(localStorage.getItem('seeta_public_catalog_cache') || 'null');
         const offCache = JSON.parse(localStorage.getItem('seeta_offline_roster') || 'null');
-        const poolSt = [...(regCache?.students || []), ...(offCache?.students || []), ...(catCache?.students || [])];
+                const instHit = Object.keys(localStorage).filter(k => k.startsWith('seeta_instant_permit_')).map(k => { try { return JSON.parse(localStorage.getItem(k))?.student; } catch { return null; } }).filter(Boolean);
+        const poolSt = [...(regCache?.students || []), ...(offCache?.students || []), ...(catCache?.students || []), ...instHit];
         const poolPp = [...(regCache?.papers || []), ...(offCache?.papers || [])];
         const hit = poolSt.find(st => {
           const fn = String(st.full_name || '').replace(/\s+/g, ' ').trim().toUpperCase();
@@ -137,7 +138,7 @@ useEffect(() => {
             <img src="./seeta.logo.png" alt="" style={{ width: '48px', height: '48px', background: '#fff', padding: '3px', borderRadius: '6px', objectFit: 'contain' }} />
             <div><h2 style={{ margin: 0, fontSize: '18px' }}>SEETA UNIVERSITY  |  {auth.role} PANEL</h2><small style={{ color: '#e2d18b' }}>Welcome, {auth.name}</small></div>
           </div>
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}><button type='button' onClick={() => { if ('caches' in window) caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))).finally(() => window.location.reload()); else window.location.reload(); }} style={{ padding: '8px 12px', background: '#b59a3a', color: '#091342', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: 'pointer' }}>↻ Refresh</button><button onClick={() => setAuth(null)} style={{ padding: '8px 16px', background: '#dc2626', color: '#fff', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: 'pointer' }}>Sign Out</button></div>
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}><button type='button' onClick={() => { if ('caches' in window) caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))).finally(() => window.location.reload()); else window.location.reload(); }} style={{ padding: '8px 12px', background: '#b59a3a', color: '#091342', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: 'pointer' }}>↻ Refresh</button><button onClick={() => { setBusy(false); setAuth(null); }} style={{ padding: '8px 16px', background: '#dc2626', color: '#fff', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: 'pointer' }}>Sign Out</button></div>
         </nav>
         <div style={{ position: 'relative', zIndex: 1, maxWidth: '1120px', margin: '25px auto', padding: '0 20px' }}>
           <SafeBoundary>{auth.role === 'ADMIN' && <AdminDashboard token={auth.token} />}{auth.role === 'INVIGILATOR' && <InvigilatorPortal token={auth.token} name={auth.name} />}{auth.role === 'STUDENT' && <StudentPortal regNo={auth.regNo} token={auth.token} />}</SafeBoundary>
