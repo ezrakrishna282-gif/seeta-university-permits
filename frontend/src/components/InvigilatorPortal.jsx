@@ -8,6 +8,33 @@ export default function InvigilatorPortal({ token, name }) {
   const [res, setRes] = useState(null);
   const [summary, setSummary] = useState(null); const [catalog, setCatalog] = useState({ faculties: [], lecturers: [], invigilators: [], modules: [], students: [] });
   const [cameraActive, setCameraActive] = useState(false);
+  const [scanLogs, setScanLogs] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('seeta_invig_scan_logs') || '[]'); } catch { return []; }
+  });
+  const recordScanLog = (out) => {
+    if (!out) return;
+    const st = out.student || {};
+    const pList = Array.isArray(out.papers) ? out.papers : [];
+    const examLabel = pList.length ? pList.map(p => (p.module_code ? p.module_code + ' - ' : '') + (p.module_name || '')).join(', ') : 'General Session';
+    const venueLabel = (pList[0]?.venue) || 'MAIN HALL A';
+    const statusLabel = out.outOfService ? 'EXPIRED / OUT OF SERVICE' : !out.valid ? 'HELD / INVALID' : st.permit_status === 2 ? 'SPECIAL PERMIT (VALID)' : 'CLEARED (VALID)';
+    const entry = {
+      id: Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+      student_name: st.full_name || 'Unknown Candidate',
+      reg_no: st.reg_no || 'UNREGISTERED',
+      exam: examLabel,
+      permit_status: statusLabel,
+      valid: Boolean(out.valid),
+      venue: venueLabel,
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    };
+    setScanLogs(prev => {
+      const next = [entry, ...prev.filter(x => !(x.reg_no === entry.reg_no && x.exam === entry.exam && (Date.now() - Number(String(x.id).split('-')[0])) < 5000))].slice(0, 200);
+      try { localStorage.setItem('seeta_invig_scan_logs', JSON.stringify(next)); } catch {}
+      setReport(r => ({ ...r, present_count: next.filter(x => x.valid).length, venue: venueLabel, module_code: pList[0]?.module_code || r.module_code, module_name: pList[0]?.module_name || r.module_name, faculty_name: st.faculty_name || r.faculty_name }));
+      return next;
+    });
+  };
   const [cameraError, setCameraError] = useState(''); const [voiceOn, setVoiceOn] = useState(true); const [examPaper, setExamPaper] = useState(''); useEffect(() => { apiRequest('/api/invigilator/offline-roster', { token }).then(d => { if (d?.students) localStorage.setItem('seeta_offline_roster', JSON.stringify(d)); }).catch(() => {}); }, [token]); const announceResult = (isValid, data) => { if (!voiceOn) return; try { const ctx = new (window.AudioContext || window.webkitAudioContext)(); const osc = ctx.createOscillator(); const gain = ctx.createGain(); osc.connect(gain); gain.connect(ctx.destination); gain.gain.value = 0.25; osc.frequency.value = isValid ? 880 : 240; osc.start(); if (isValid) setTimeout(() => { osc.frequency.value = 1320; }, 140); setTimeout(() => { osc.stop(); ctx.close(); }, 340); } catch {} try { if ('speechSynthesis' in window) { window.speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(isValid ? 'Valid' : (data?.outOfService ? 'Out of service, exam date passed' : 'Invalid')); u.volume = 1; u.rate = 0.95; u.pitch = isValid ? 1.05 : 0.85; window.speechSynthesis.speak(u); } } catch {} }; const extractQrReg = (raw) => { const s = String(raw || '').trim(); if (!s) return ''; const mTok = s.match(/VERIFY-TOKEN:\s*([^\r\n]+)/i); if (mTok && mTok[1]) return mTok[1].trim().toUpperCase(); try { if (s.includes('verify=')) { const u = new URL(s); const v = u.searchParams.get('verify'); if (v) return decodeURIComponent(v).trim().toUpperCase(); } } catch {} if (s.toUpperCase().startsWith('SU-SEC|') || s.toUpperCase().startsWith('SU-PAPER|')) return s.toUpperCase(); try { const j = JSON.parse(s); if (j.secure_qr_token) return String(j.secure_qr_token).toUpperCase(); return String(j.reg_no || j.regNo || j.token || s).trim(); } catch {} const m = s.match(/([0-9]{2}\/[0-9]{2}\/[A-Z0-9]+\/[A-Z]\/[0-9]+)/i); return m ? m[1].toUpperCase() : s; };
   const [report, setReport] = useState({ invigilator_name: name || '', faculty_name: '', module_code: '', module_name: '', venue: 'MAIN HALL A', exam_date: '', present_count: 0, absent_count: 0, malpractice_notes: '', general_remarks: '' });
   const [reportMessage, setReportMessage] = useState('');
@@ -34,12 +61,14 @@ export default function InvigilatorPortal({ token, name }) {
         const ok = hit.permit_status === 1 || hit.permit_status === 2;
         const instantOut = { valid: ok, message: (ok ? 'VALID PERMIT: ' : 'PERMIT HELD: ') + hit.full_name + ' (' + hit.reg_no + ')', student: hit, papers: (cached.papers || []).filter(p => String(p.reg_no || '').toUpperCase() === String(hit.reg_no || '').toUpperCase()) };
         setRes(instantOut);
+        recordScanLog(instantOut);
         announceResult(ok, instantOut);
       }
     } catch {}
     try {
       const out = await apiRequest('/api/invigilator/verify', { token, method: 'POST', body: JSON.stringify({ qrToken: clean, venue: 'MAIN HALL', manualOverride }) });
       setRes(out);
+      recordScanLog(out);
       announceResult(Boolean(out && out.valid), out);
     } catch (error) {
       if (!res) { setRes({ valid: false, message: error.message || 'Invalid or unregistered permit.' }); announceResult(false); }
@@ -111,7 +140,7 @@ export default function InvigilatorPortal({ token, name }) {
     if (!window.confirm('Start a new session and clear scan attendance for all students?')) return;
     try {
       const d = await apiRequest('/api/invigilator/reset-session', { token, method: 'POST' });
-      setReportMessage(d.message);
+      setScanLogs([]); try { localStorage.removeItem('seeta_invig_scan_logs'); } catch {} setReportMessage(d.message);
       loadSummary(); apiRequest('/api/public/catalog', { token }).then(setCatalog).catch(() => {}); setTimeout(() => startPhoneCamera(), 350);
     } catch (error) { setReportMessage(error.message); }
   };
@@ -120,7 +149,7 @@ export default function InvigilatorPortal({ token, name }) {
     e.preventDefault();
     try {
       const d = await apiRequest('/api/invigilator/reports', { token, method: 'POST', body: JSON.stringify(report) });
-      setReportMessage(d.message);
+      setScanLogs([]); try { localStorage.removeItem('seeta_invig_scan_logs'); } catch {} setReportMessage(d.message);
     } catch (error) { setReportMessage(error.message); }
   };
 
@@ -182,10 +211,37 @@ export default function InvigilatorPortal({ token, name }) {
               <div style={{ background: '#fef9c3', padding: '10px', borderRadius: '4px' }}>Special Permits: <strong>{summary.overrides}</strong></div>
               <div style={{ background: '#fee2e2', padding: '10px', borderRadius: '4px' }}>Suspended/Unissued: <strong>{summary.suspended}</strong></div>
             </div>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
-              <thead><tr style={{ background: '#f8f5e6' }}><th style={{ padding: '6px', border: '1px solid #ddd' }}>Reg No</th><th style={{ padding: '6px', border: '1px solid #ddd' }}>Result</th><th style={{ padding: '6px', border: '1px solid #ddd' }}>Venue</th></tr></thead>
-              <tbody>{(summary?.logs || []).map(l => <tr key={l.log_id}><td style={{ padding: '6px', border: '1px solid #ddd' }}>{l.reg_no}</td><td style={{ padding: '6px', border: '1px solid #ddd', fontWeight: 'bold', color: l.result === 'APPROVED' ? '#15803d' : '#dc2626' }}>{l.result}</td><td style={{ padding: '6px', border: '1px solid #ddd' }}>{l.venue}</td></tr>)}</tbody>
-            </table>
+                        <div style={{ overflowX: 'auto', maxHeight: '320px', overflowY: 'auto', border: '1px solid #cbd5e1', borderRadius: '6px' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+                <thead>
+                  <tr style={{ background: '#091342', color: '#fff', textAlign: 'left' }}>
+                    <th style={{ padding: '7px 8px' }}>Student Name</th>
+                    <th style={{ padding: '7px 8px' }}>Reg No</th>
+                    <th style={{ padding: '7px 8px' }}>Exam</th>
+                    <th style={{ padding: '7px 8px' }}>Permit Status</th>
+                    <th style={{ padding: '7px 8px' }}>Venue</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(() => {
+                    const combined = scanLogs.length > 0 ? scanLogs : (summary?.logs || []).map(l => {
+                      const st = (catalog?.students || []).find(s => String(s.reg_no || '').toUpperCase() === String(l.reg_no || '').toUpperCase()) || {};
+                      return { id: l.log_id, student_name: st.full_name || l.reg_no, reg_no: l.reg_no, exam: 'Exam Session', permit_status: l.result, valid: l.result === 'APPROVED', venue: l.venue };
+                    });
+                    if (!combined.length) return <tr><td colSpan={5} style={{ padding: '12px', textAlign: 'center', color: '#64748b' }}>No scans recorded yet — point camera at a student permit QR code to auto-log.</td></tr>;
+                    return combined.map((l, idx) => (
+                      <tr key={l.id || idx} style={{ borderBottom: '1px solid #e2e8f0', background: idx % 2 === 0 ? '#fff' : '#f8fafc' }}>
+                        <td style={{ padding: '7px 8px', fontWeight: '700', color: '#091342' }}>{l.student_name}</td>
+                        <td style={{ padding: '7px 8px', fontWeight: '600' }}>{l.reg_no}</td>
+                        <td style={{ padding: '7px 8px' }}>{l.exam}</td>
+                        <td style={{ padding: '7px 8px', fontWeight: '800', color: l.valid ? '#15803d' : '#dc2626' }}>{l.permit_status}</td>
+                        <td style={{ padding: '7px 8px', fontWeight: '600' }}>{l.venue}</td>
+                      </tr>
+                    ));
+                  })()}
+                </tbody>
+              </table>
+            </div>
           </>
         )}
       </div>
