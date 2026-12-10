@@ -127,19 +127,6 @@ const uploadRowPhoto = async (e, idx) => {
 const applyPolicy = async (phaseName, minPercent) => {
   try { const r = await apiRequest('/api/admin/policy', { token, method: 'POST', body: JSON.stringify({ phaseName, minPercent: Number(minPercent) }) }); if (r.policy) setFeePolicy(r.policy); setMsg(r.message); load(); } catch (e) { setMsg(e.message); }
 };
-
-    setPayLedger(prev => { const next = [rec, ...prev].slice(0, 200); try { localStorage.setItem('seeta_payment_ledger', JSON.stringify(next)); } catch {} return next; });
-    setRegistry(p => syncAndCacheRegistry({ ...p, students: p.students.map(x => x.reg_no === target.reg_no ? { ...x, amount_paid: newPaid, permit_status: newStatus } : x) }));
-    setSelectedFinReg(target.reg_no);
-    setMsg('Recorded UGX ' + amt.toLocaleString() + ' via ' + prov + ' (' + pDate + ') for ' + target.full_name + ' - Eligibility: ' + (newStatus ? 'CLEARED' : 'HELD'));
-  }
-  setFinForm({ ...finForm, amount: '' });
-  try {
-    const r = await apiRequest('/api/finance/payment-webhook', { token, method: 'POST', body: JSON.stringify({ reg_no: rNo, amount: amt, provider: prov, payment_date: pDate, tx_ref: txRef }) });
-    if (r?.message) setMsg(r.message);
-    load();
-  } catch {}
-};
 const saveBulkModules = async (e) => {
   e.preventDefault();
   const valid = bulkMods.filter(m => m.module_code && m.module_name);
@@ -263,12 +250,24 @@ const exportCsv = () => {
           ))}
         </div>
         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-          <button type="button" onClick={() => setShowFinance(v => !v)} style={{ background: '#0f766e', color: '#fff', border: 0, padding: '7px 11px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', cursor: 'pointer', minHeight: '34px' }}>MoMo / Bank Finance</button>
+          <button type="button" onClick={openFinancePortal} style={{ background: '#0f766e', color: '#fff', border: 0, padding: '7px 11px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', cursor: 'pointer', minHeight: '34px' }}>MoMo / Bank Finance</button>
           <button type="button" onClick={exportCsv} style={{ background: '#b59a3a', color: '#091342', border: 0, padding: '7px 11px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', cursor: 'pointer', minHeight: '34px' }}>Export CSV</button>
           <button type="button" onClick={() => setShowTheme(v => !v)} style={{ background: '#f8fafc', border: '1px solid #cbd5e1', padding: '7px 11px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', cursor: 'pointer', minHeight: '34px' }}>Theme</button>
         </div>
       </div>
-      {showFinance && <FinancePanel registry={registry} setRegistry={setRegistry} syncAndCacheRegistry={syncAndCacheRegistry} feePolicy={feePolicy} token={token} setMsg={setMsg} load={load} setShowFinance={setShowFinance} assetUrl={assetUrl} card={card} inp={inp} />}}
+      {showFinance && (() => {
+        const st = registry.students.find(s => String(s.reg_no || '').toUpperCase() === String(selectedFinReg || finForm.reg_no || '').toUpperCase());
+        const tot = st ? Number(st.total_fees || 1850000) : 0, paid = st ? Number(st.amount_paid || 0) : 0, bal = Math.max(0, tot - paid);
+        const pct = tot > 0 ? Math.min(100, Math.round((paid / tot) * 100)) : 100, ok = st ? Number(st.permit_status) > 0 : false;
+        return <FinancePanel st={st} tot={tot} paid={paid} bal={bal} pct={pct} ok={ok} feePolicy={feePolicy} finForm={finForm} setFinForm={setFinForm} setSelectedFinReg={setSelectedFinReg} recordAutoPayment={recordAutoPayment} setShowFinance={setShowFinance} registry={registry} finSearch={finSearch} setFinSearch={setFinSearch} payLedger={payLedger} assetUrl={assetUrl} card={card} inp={inp} lbl={lbl} />;
+      })()}
+      {showFinance && (() => {
+        const st = registry.students.find(s => String(s.reg_no || '').toUpperCase() === String(selectedFinReg || finForm.reg_no || '').toUpperCase());
+        const tot = st ? Number(st.total_fees || 1850000) : 0, paid = st ? Number(st.amount_paid || 0) : 0, bal = Math.max(0, tot - paid);
+        const pct = tot > 0 ? Math.min(100, Math.round((paid / tot) * 100)) : 100, ok = st ? Number(st.permit_status) > 0 : false;
+        return <FinancePanel st={st} tot={tot} paid={paid} bal={bal} pct={pct} ok={ok} feePolicy={feePolicy} finForm={finForm} setFinForm={setFinForm} setSelectedFinReg={setSelectedFinReg} recordAutoPayment={recordAutoPayment} setShowFinance={setShowFinance} registry={registry} finSearch={finSearch} setFinSearch={setFinSearch} payLedger={payLedger} assetUrl={assetUrl} card={card} inp={inp} lbl={lbl} />;
+      })()}
+      {showFinance && <FinancePanel registry={registry} setRegistry={setRegistry} syncAndCacheRegistry={syncAndCacheRegistry} feePolicy={feePolicy} token={token} setMsg={setMsg} load={load} setShowFinance={setShowFinance} assetUrl={assetUrl} card={card} inp={inp} />}
       {showTheme && (
         <div style={{ ...card, display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
           <strong style={{ fontSize: '13px' }}>Permit Colors:</strong>
