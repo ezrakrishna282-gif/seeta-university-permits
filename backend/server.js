@@ -89,7 +89,7 @@ app.post('/api/portal/login', async (req,res) => {
     if(!rows.length)return res.status(401).json({error:'Invalid credentials.'});
     const s=rows[0]; return res.json({token:jwt.sign({role:panel},SECRET,{expiresIn:'8h'}),role:panel,name:s.full_name||u});
   }
-  const [rows]=await pool.query('SELECT * FROM su_students WHERE LOWER(full_name)=LOWER(?) OR UPPER(reg_no)=UPPER(?)',[u,u]);
+  const [rows]=await pool.query('SELECT * FROM su_students WHERE LOWER(TRIM(full_name))=LOWER(?) OR UPPER(TRIM(reg_no))=UPPER(?)',[u,u]);
   if(!rows.length)return res.status(404).json({error:'Student name not found.'});
   const s=rows[0];
   const valid=s.custom_password?p===s.custom_password:p.toUpperCase()===s.reg_no.toUpperCase();
@@ -98,7 +98,7 @@ app.post('/api/portal/login', async (req,res) => {
   const today = todayEAT();
   const enrichedPapers = loginPapers.map(p => ({ ...p, paper_qr_token: buildPaperQrToken(s, p), is_expired: Boolean(String(p.exam_date || '').slice(0, 10) && String(p.exam_date || '').slice(0, 10) < today) }));
   const sec = makePermitSecurity(s);
-  res.json({ token: jwt.sign({ role: 'STUDENT', regNo: s.reg_no }, SECRET, { expiresIn: '4h' }), role: 'STUDENT', regNo: s.reg_no, name: s.full_name, permitData: { student: { ...s, ...sec, policy: SU_FEE_POLICY, alerts: SU_ALERTS.filter(a => a.reg_no === s.reg_no) }, papers: enrichedPapers } });
+  res.json({ token: jwt.sign({ role: 'STUDENT', regNo: s.reg_no }, SECRET, { expiresIn: '4h' }), role: 'STUDENT', regNo: s.reg_no, name: s.full_name, permitData: { student: { ...s, ...sec, policy: { phaseName: 'MODULE ONE EXAMS', minPercent: 60 }, alerts: [] }, papers: enrichedPapers } });
 });
 
 app.post('/api/portal/change-password', async (req,res) => {
@@ -111,7 +111,7 @@ app.post('/api/portal/change-password', async (req,res) => {
     await pool.query('UPDATE su_staff SET password=? WHERE username=?',[newPassword,u]);
     return res.json({message:'Password updated.'});
   }
-  const [rows]=await pool.query('SELECT * FROM su_students WHERE LOWER(full_name)=LOWER(?) OR UPPER(reg_no)=UPPER(?)',[u,u]);
+  const [rows]=await pool.query('SELECT * FROM su_students WHERE LOWER(TRIM(full_name))=LOWER(?) OR UPPER(TRIM(reg_no))=UPPER(?)',[u,u]);
   if(!rows.length)return res.status(404).json({error:'Student not found.'});
   const s=rows[0]; const valid=s.custom_password?currentPassword===s.custom_password:currentPassword.toUpperCase()===s.reg_no.toUpperCase();
   if(!valid)return res.status(401).json({error:'Current password incorrect.'});

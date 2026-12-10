@@ -46,7 +46,7 @@ export default function InvigilatorPortal({ token, name }) {
       scannerRef.current = html5QrCode;
       let camConfig = { facingMode: 'environment' };
       try { const cams = await Html5Qrcode.getCameras(); if (cams && cams.length) { const back = cams.find(c => /back|rear|environment/i.test(c.label)); camConfig = back ? back.id : cams[cams.length - 1].id; } } catch {}
-      const onDecode = (decodedText) => {
+            const onDecode = (decodedText) => {
         if (decodedText && decodedText !== lastScanRef.current) {
           lastScanRef.current = decodedText;
           setQrToken(decodedText);
@@ -54,10 +54,32 @@ export default function InvigilatorPortal({ token, name }) {
           setTimeout(() => { lastScanRef.current = ''; }, 2000);
         }
       };
+      const startNativeDetectorLoop = () => {
+        if (!('BarcodeDetector' in window)) return;
+        try {
+          const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+          const tick = async () => {
+            if (!scannerRef.current) return;
+            const vid = document.querySelector('#qr-camera-box video');
+            if (vid && vid.readyState >= 2) {
+              try {
+                const track = vid.srcObject?.getVideoTracks?.()[0];
+                if (track?.applyConstraints) { track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {}); }
+                const codes = await detector.detect(vid);
+                if (codes && codes.length && codes[0].rawValue) { onDecode(codes[0].rawValue); }
+              } catch {}
+            }
+            if (scannerRef.current) requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+        } catch {}
+      };
       try {
-        await html5QrCode.start(camConfig, { fps: 18, videoConstraints: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }, disableFlip: false }, onDecode, () => {});
+        await html5QrCode.start(camConfig, { fps: 24, videoConstraints: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, disableFlip: false }, onDecode, () => {});
+        startNativeDetectorLoop();
       } catch {
-        await html5QrCode.start({ facingMode: 'environment' }, { fps: 18, disableFlip: false }, onDecode, () => {});
+        await html5QrCode.start({ facingMode: 'environment' }, { fps: 24, disableFlip: false }, onDecode, () => {});
+        startNativeDetectorLoop();
       }
     } catch (err) {
       setCameraActive(false);
