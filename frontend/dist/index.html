@@ -7,108 +7,73 @@
     <link rel="manifest" href="./manifest.json" />
     <title>Seeta University - Exam Permit System</title>
   <style id='su-responsive'>*{box-sizing:border-box}body{margin:0;overflow-x:hidden}input,select,textarea,button{font-size:14px;min-height:40px;border-radius:6px}table{display:block;overflow-x:auto;white-space:nowrap}@media(max-width:900px){.su-invig-grid,.su-two-col{grid-template-columns:1fr!important}.su-permit-top{flex-direction:column!important;text-align:center!important}.su-header-bar{flex-direction:column!important;gap:10px!important;text-align:center!important}}</style><script>window.addEventListener('error',function(e){if(e&&e.target&&(e.target.tagName==='SCRIPT'||e.target.tagName==='LINK')){if('caches'in window){caches.keys().then(function(ks){ks.forEach(function(k){caches.delete(k);});});}if(!sessionStorage.getItem('su_reloaded')){sessionStorage.setItem('su_reloaded','1');location.reload(true);}}},true);</script>
+
+
 <style id="su-mobile-adaptive">
   *, *::before, *::after { box-sizing: border-box !important; }
   html, body, #root { width: 100% !important; max-width: 100vw !important; overflow-x: hidden !important; margin: 0 !important; }
   img, canvas, video, svg { max-width: 100% !important; height: auto !important; }
 
-  html.su-mobile body, body.su-mobile {
-    padding: 0 0 28px 0 !important;
-    font-size: 14px !important;
-  }
-  /* Mobile Top Header & Panel Switcher Bar */
+  html.su-mobile body, body.su-mobile { padding: 0 0 32px 0 !important; font-size: 14px !important; }
   html.su-mobile header, body.su-mobile header,
   html.su-mobile nav, body.su-mobile nav {
-    flex-direction: column !important;
-    align-items: stretch !important;
-    text-align: center !important;
-    gap: 8px !important;
-    padding: 10px 12px !important;
-    border-radius: 0 !important;
-    position: sticky !important;
-    top: 0 !important;
-    z-index: 900 !important;
+    flex-direction: column !important; align-items: stretch !important; text-align: center !important;
+    gap: 8px !important; padding: 10px 12px !important; border-radius: 0 !important;
   }
   html.su-mobile header > div, body.su-mobile header > div,
   html.su-mobile nav > div, body.su-mobile nav > div {
-    display: flex !important;
-    flex-wrap: wrap !important;
-    justify-content: center !important;
-    gap: 6px !important;
-    width: 100% !important;
+    display: flex !important; flex-wrap: wrap !important; justify-content: center !important; gap: 6px !important; width: 100% !important;
   }
-  /* All Panels & Containers Fit 100% Smartphone Width */
-  html.su-mobile #root > div, body.su-mobile #root > div,
-  html.su-mobile [style*="max-width"], body.su-mobile [style*="max-width"] {
-    max-width: 100% !important;
-    width: 100% !important;
-    padding-left: 10px !important;
-    padding-right: 10px !important;
-  }
-  /* All Multi-Column Grids Inside Every Panel Stack to 1 Column on Smartphone */
-  html.su-mobile form, body.su-mobile form,
-  html.su-mobile [style*="grid-template-columns"], body.su-mobile [style*="grid-template-columns"] {
-    display: grid !important;
-    grid-template-columns: 1fr !important;
-    gap: 10px !important;
-  }
-  /* Flex Rows Inside Panels Wrap Cleanly Without Overflow */
-  html.su-mobile [style*="display: flex"], body.su-mobile [style*="display: flex"] {
-    flex-wrap: wrap !important;
-  }
-  /* Touch-Friendly Inputs & Buttons Across All Panels */
   html.su-mobile input, body.su-mobile input,
   html.su-mobile select, body.su-mobile select,
   html.su-mobile textarea, body.su-mobile textarea {
-    font-size: 16px !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    min-height: 44px !important;
-    padding: 9px 10px !important;
+    font-size: 16px !important; width: 100% !important; max-width: 100% !important; min-height: 44px !important;
   }
   html.su-mobile button, body.su-mobile button {
-    min-height: 40px !important;
-    font-size: 13px !important;
-    padding: 8px 12px !important;
+    min-height: 40px !important; font-size: 13px !important; padding: 8px 12px !important;
   }
-  /* Tables Inside Admin, Finance & Invigilator Panels Scroll Smoothly on Phone */
   html.su-mobile table, body.su-mobile table {
-    display: block !important;
-    width: 100% !important;
-    overflow-x: auto !important;
-    -webkit-overflow-scrolling: touch !important;
-    font-size: 12px !important;
+    display: block !important; width: 100% !important; overflow-x: auto !important; -webkit-overflow-scrolling: touch !important; font-size: 12px !important;
   }
-  /* Student Examination Permit Panel Mobile Adaptation */
   html.su-mobile .official-permit, body.su-mobile .official-permit {
-    min-width: 100% !important;
-    max-width: 100% !important;
-    width: 100% !important;
-    padding: 12px 10px !important;
-    border-width: 2px !important;
-    font-size: 12px !important;
-  }
-  html.su-mobile .official-permit [style*="display: flex"],
-  body.su-mobile .official-permit [style*="display: flex"] {
-    flex-direction: column !important;
-    align-items: flex-start !important;
-    gap: 8px !important;
+    min-width: 100% !important; max-width: 100% !important; width: 100% !important; padding: 12px 10px !important; border-width: 2px !important;
   }
 </style>
 <script id="su-device-detect">
   (function () {
-    function syncMobileMode() {
+    function detectPhone() {
       var ua = navigator.userAgent || '';
-      var isPhone = /Android|webOS|iPhone|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
-      var w = Math.min(window.innerWidth || 1024, (screen && screen.width) || 1024);
-      var mobile = isPhone || w <= 820;
+      var isMobileUA = /Android|webOS|iPhone|iPod|BlackBerry|IEMobile|Opera Mini|Mobile/i.test(ua);
+      var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+      var minScreen = Math.min(window.innerWidth || 1024, (window.screen && window.screen.width) || 1024);
+      return isMobileUA || (coarse && minScreen <= 900) || (window.innerWidth <= 820);
+    }
+    function adaptDomForPhone() {
+      var mobile = detectPhone();
       document.documentElement.classList.toggle('su-mobile', mobile);
       if (document.body) document.body.classList.toggle('su-mobile', mobile);
+      if (!mobile) return;
+      var root = document.getElementById('root');
+      if (!root) return;
+      var nodes = root.querySelectorAll('div, form, section, header, nav');
+      for (var i = 0; i < nodes.length; i++) {
+        var el = nodes[i];
+        if (el.style.gridTemplateColumns) el.style.gridTemplateColumns = '1fr';
+        if (el.style.minWidth && parseInt(el.style.minWidth, 10) > 280) el.style.minWidth = '100%';
+        if (el.style.maxWidth && parseInt(el.style.maxWidth, 10) > 480) el.style.maxWidth = '100%';
+        if (el.classList && el.classList.contains('official-permit') && el.style.display === 'flex') {
+          el.style.flexDirection = 'column';
+        }
+      }
     }
-    syncMobileMode();
-    window.addEventListener('DOMContentLoaded', syncMobileMode);
-    window.addEventListener('resize', syncMobileMode);
-    window.addEventListener('orientationchange', syncMobileMode);
+    adaptDomForPhone();
+    window.addEventListener('DOMContentLoaded', function () {
+      adaptDomForPhone();
+      var obs = new MutationObserver(adaptDomForPhone);
+      obs.observe(document.body, { childList: true, subtree: true });
+    });
+    window.addEventListener('resize', adaptDomForPhone);
+    window.addEventListener('orientationchange', adaptDomForPhone);
   })();
 </script>
   <script type="module" crossorigin src="./assets/index-DyW1cxBt.js"></script>
