@@ -303,16 +303,11 @@ const exportCsv = () => {
         </div>
       </div>
       {showFinance && (() => {
-        const st = registry.students.find(s => String(s.reg_no || '').toUpperCase() === String(selectedFinReg || finForm.reg_no || '').toUpperCase());
+        const st = (registry?.students || []).find(s => String(s.reg_no || '').toUpperCase() === String(selectedFinReg || finForm.reg_no || '').toUpperCase());
         const tot = st ? Number(st.total_fees || 1850000) : 0, paid = st ? Number(st.amount_paid || 0) : 0, bal = Math.max(0, tot - paid);
         const pct = tot > 0 ? Math.min(100, Math.round((paid / tot) * 100)) : 100, ok = st ? Number(st.permit_status) > 0 : false;
-        return <FinancePanel st={st} tot={tot} paid={paid} bal={bal} pct={pct} ok={ok} feePolicy={feePolicy} finForm={finForm} setFinForm={setFinForm} setSelectedFinReg={setSelectedFinReg} recordAutoPayment={recordAutoPayment} setShowFinance={setShowFinance} registry={registry} finSearch={finSearch} setFinSearch={setFinSearch} payLedger={payLedger} assetUrl={assetUrl} card={card} inp={inp} lbl={lbl} />;
-      })()}
-      {showFinance && (() => {
-        const st = registry.students.find(s => String(s.reg_no || '').toUpperCase() === String(selectedFinReg || finForm.reg_no || '').toUpperCase());
-        const tot = st ? Number(st.total_fees || 1850000) : 0, paid = st ? Number(st.amount_paid || 0) : 0, bal = Math.max(0, tot - paid);
-        const pct = tot > 0 ? Math.min(100, Math.round((paid / tot) * 100)) : 100, ok = st ? Number(st.permit_status) > 0 : false;
-        return <FinancePanel st={st} tot={tot} paid={paid} bal={bal} pct={pct} ok={ok} feePolicy={feePolicy} finForm={finForm} setFinForm={setFinForm} setSelectedFinReg={setSelectedFinReg} recordAutoPayment={recordAutoPayment} setShowFinance={setShowFinance} registry={registry} finSearch={finSearch} setFinSearch={setFinSearch} payLedger={payLedger} assetUrl={assetUrl} card={card} inp={inp} lbl={lbl} />;
+        const safeLbl = { fontSize: '11px', fontWeight: '800', color: '#091342', display: 'block', marginBottom: '3px' };
+        return <FinancePanel st={st} tot={tot} paid={paid} bal={bal} pct={pct} ok={ok} feePolicy={feePolicy} finForm={finForm} setFinForm={setFinForm} setSelectedFinReg={setSelectedFinReg} recordAutoPayment={recordAutoPayment} setShowFinance={setShowFinance} registry={registry} finSearch={finSearch} setFinSearch={setFinSearch} payLedger={payLedger} assetUrl={assetUrl} card={card} inp={inp} lbl={safeLbl} />;
       })()}
       {showTheme && (
         <div style={{ ...card, display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
