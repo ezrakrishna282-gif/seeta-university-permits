@@ -1,3 +1,4 @@
+import SafeBoundary from './SafeBoundary';
 import FinancePanel from './FinancePanel';
 import React, { useState, useEffect } from 'react';
 import { apiRequest, assetUrl } from '../api';
@@ -262,7 +263,7 @@ const exportCsv = () => {
         </div>
       </div>
 
-      {showFinance && <FinancePanel registry={registry} setRegistry={setRegistry} syncAndCacheRegistry={syncAndCacheRegistry} feePolicy={feePolicy} token={token} setMsg={setMsg} load={load} setShowFinance={setShowFinance} assetUrl={assetUrl} card={card} inp={inp} />}
+      {showFinance && <SafeBoundary label='MoMo & Bank Finance'><FinancePanel registry={registry} setRegistry={setRegistry} syncAndCacheRegistry={syncAndCacheRegistry} feePolicy={feePolicy} token={token} setMsg={setMsg} load={load} setShowFinance={setShowFinance} assetUrl={assetUrl} card={card} inp={inp} /></SafeBoundary>}
       {showTheme && (
         <div style={{ ...card, display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
           <strong style={{ fontSize: '13px' }}>Permit Colors:</strong>
