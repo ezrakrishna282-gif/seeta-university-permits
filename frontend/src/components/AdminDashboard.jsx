@@ -35,7 +35,7 @@ export default function AdminDashboard({ token }) {
   });
   const [msg, setMsg] = useState('');
   const [showReg, setShowReg] = useState(false);
-  const [showTheme, setShowTheme] = useState(false);
+  const [showTheme, setShowTheme] = useState(false); const [showFinance, setShowFinance] = useState(false);
   const [confirmEdit, setConfirmEdit] = useState(false);
   const [batchPapers, setBatchPapers] = useState([{ module_code: '', module_name: '', lecturer_name: '', invigilator_name: '', exam_date: '2026-12-15', exam_time: '09:00 AM - 12:00 PM', venue: 'MAIN HALL A' }]);
   const [batchStudents, setBatchStudents] = useState([{ reg_no: '', full_name: '', amount_paid: 1850000, gender: 'Male', photo_url: '', _prev: '' }]); const [student, setStudent] = useState({ reg_no: '', full_name: '', faculty_name: '', programme: 'BSc. Software Engineering', total_fees: 1850000, amount_paid: 1850000, photo_url: '', trimester: 'Trimester I', year_of_study: 'Year 1', quick_module_code: '', quick_module_name: '', quick_lecturer: '', quick_invigilator: '', quick_venue: 'MAIN HALL A' });
@@ -127,41 +127,7 @@ const uploadRowPhoto = async (e, idx) => {
 const applyPolicy = async (phaseName, minPercent) => {
   try { const r = await apiRequest('/api/admin/policy', { token, method: 'POST', body: JSON.stringify({ phaseName, minPercent: Number(minPercent) }) }); if (r.policy) setFeePolicy(r.policy); setMsg(r.message); load(); } catch (e) { setMsg(e.message); }
 };
-const [showFinance, setShowFinance] = useState(false);
-const [selectedFinReg, setSelectedFinReg] = useState('');
-const [finSearch, setFinSearch] = useState('');
-const [finForm, setFinForm] = useState({ reg_no: '', amount: '', provider: 'MTN MoMo', payment_date: new Date().toISOString().slice(0, 10) });
-const [payLedger, setPayLedger] = useState(() => {
-  try { return JSON.parse(localStorage.getItem('seeta_payment_ledger') || '[]'); } catch { return []; }
-});
-const openFinancePortal = async () => {
-  setShowFinance(v => !v);
-  try {
-    const d = await apiRequest('/api/finance/ledger', { token });
-    if (Array.isArray(d?.payments) && d.payments.length) {
-      setPayLedger(prev => {
-        const merged = [...d.payments, ...prev.filter(x => !d.payments.some(y => y.tx_ref === x.tx_ref))].slice(0, 200);
-        try { localStorage.setItem('seeta_payment_ledger', JSON.stringify(merged)); } catch {}
-        return merged;
-      });
-    }
-  } catch {}
-};
-const recordAutoPayment = async (e) => {
-  e.preventDefault();
-  const rNo = String(finForm.reg_no || '').trim().toUpperCase();
-  const amt = Number(finForm.amount || 0);
-  if (!rNo || amt <= 0) { setMsg('Select a student and enter a valid payment amount.'); return; }
-  const target = registry.students.find(s => String(s.reg_no || '').trim().toUpperCase() === rNo);
-  const txRef = 'TX-' + Date.now();
-  const pDate = finForm.payment_date || new Date().toISOString().slice(0, 10);
-  const prov = finForm.provider || 'MTN MoMo';
-  if (target) {
-    const newPaid = Number(target.amount_paid || 0) + amt;
-    const tot = Number(target.total_fees || 1850000);
-    const pct = tot > 0 ? (newPaid / tot) * 100 : 100;
-    const newStatus = Number(target.permit_status) === 2 ? 2 : (pct >= Number(feePolicy.minPercent || 60) ? 1 : 0);
-    const rec = { id: txRef, tx_ref: txRef, reg_no: target.reg_no, full_name: target.full_name, amount: amt, total_paid: newPaid, total_fees: tot, payment_date: pDate, provider: prov, permit_status: newStatus };
+
     setPayLedger(prev => { const next = [rec, ...prev].slice(0, 200); try { localStorage.setItem('seeta_payment_ledger', JSON.stringify(next)); } catch {} return next; });
     setRegistry(p => syncAndCacheRegistry({ ...p, students: p.students.map(x => x.reg_no === target.reg_no ? { ...x, amount_paid: newPaid, permit_status: newStatus } : x) }));
     setSelectedFinReg(target.reg_no);
@@ -297,18 +263,12 @@ const exportCsv = () => {
           ))}
         </div>
         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-          <button type="button" onClick={openFinancePortal} style={{ background: '#0f766e', color: '#fff', border: 0, padding: '7px 11px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', cursor: 'pointer', minHeight: '34px' }}>MoMo / Bank Finance</button>
+          <button type="button" onClick={() => setShowFinance(v => !v)} style={{ background: '#0f766e', color: '#fff', border: 0, padding: '7px 11px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', cursor: 'pointer', minHeight: '34px' }}>MoMo / Bank Finance</button>
           <button type="button" onClick={exportCsv} style={{ background: '#b59a3a', color: '#091342', border: 0, padding: '7px 11px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', cursor: 'pointer', minHeight: '34px' }}>Export CSV</button>
           <button type="button" onClick={() => setShowTheme(v => !v)} style={{ background: '#f8fafc', border: '1px solid #cbd5e1', padding: '7px 11px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', cursor: 'pointer', minHeight: '34px' }}>Theme</button>
         </div>
       </div>
-      {showFinance && (() => {
-        const st = (registry?.students || []).find(s => String(s.reg_no || '').toUpperCase() === String(selectedFinReg || finForm.reg_no || '').toUpperCase());
-        const tot = st ? Number(st.total_fees || 1850000) : 0, paid = st ? Number(st.amount_paid || 0) : 0, bal = Math.max(0, tot - paid);
-        const pct = tot > 0 ? Math.min(100, Math.round((paid / tot) * 100)) : 100, ok = st ? Number(st.permit_status) > 0 : false;
-        const safeLbl = { fontSize: '11px', fontWeight: '800', color: '#091342', display: 'block', marginBottom: '3px' };
-        return <FinancePanel st={st} tot={tot} paid={paid} bal={bal} pct={pct} ok={ok} feePolicy={feePolicy} finForm={finForm} setFinForm={setFinForm} setSelectedFinReg={setSelectedFinReg} recordAutoPayment={recordAutoPayment} setShowFinance={setShowFinance} registry={registry} finSearch={finSearch} setFinSearch={setFinSearch} payLedger={payLedger} assetUrl={assetUrl} card={card} inp={inp} lbl={safeLbl} />;
-      })()}
+      {showFinance && <FinancePanel registry={registry} setRegistry={setRegistry} syncAndCacheRegistry={syncAndCacheRegistry} feePolicy={feePolicy} token={token} setMsg={setMsg} load={load} setShowFinance={setShowFinance} assetUrl={assetUrl} card={card} inp={inp} />}}
       {showTheme && (
         <div style={{ ...card, display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
           <strong style={{ fontSize: '13px' }}>Permit Colors:</strong>

@@ -1,15 +1,45 @@
-import React, { useState } from 'react';
-export default function FinancePanel({ st, tot, paid, bal, pct, ok, feePolicy, finForm, setFinForm, setSelectedFinReg, recordAutoPayment, setShowFinance, registry, finSearch, setFinSearch, payLedger, assetUrl, card, inp, lbl }) {
-  const [eligFilter, setEligFilter] = useState('ALL');
+import React, { useState, useEffect } from 'react';
+import { apiRequest } from '../api';
+export default function FinancePanel({ registry, setRegistry, syncAndCacheRegistry, feePolicy, token, setMsg, load, setShowFinance, assetUrl, card, inp }) {
   const E = React.createElement;
+  const [selectedFinReg, setSelectedFinReg] = useState('');
+  const [finSearch, setFinSearch] = useState('');
+  const [eligFilter, setEligFilter] = useState('ALL');
+  const [finForm, setFinForm] = useState({ reg_no: '', amount: '', provider: 'MTN MoMo', payment_date: new Date().toISOString().slice(0, 10) });
+  const [payLedger, setPayLedger] = useState(() => { try { return JSON.parse(localStorage.getItem('seeta_payment_ledger') || '[]'); } catch { return []; } });
+  useEffect(() => {
+    apiRequest('/api/finance/ledger', { token }).then(d => {
+      if (Array.isArray(d?.payments) && d.payments.length) {
+        setPayLedger(prev => { const m = [...d.payments, ...prev.filter(x => !d.payments.some(y => y.tx_ref === x.tx_ref))].slice(0, 200); try { localStorage.setItem('seeta_payment_ledger', JSON.stringify(m)); } catch {} return m; });
+      }
+    }).catch(() => {});
+  }, [token]);
   const students = Array.isArray(registry?.students) ? registry.students : [];
-  const ledger = Array.isArray(payLedger) ? payLedger : [];
-  const minPct = Number(feePolicy?.minPercent ?? 60);
-  const sumBilled = students.reduce((a, s) => a + Number(s.total_fees || 1850000), 0);
-  const sumPaid = students.reduce((a, s) => a + Number(s.amount_paid || 0), 0);
-  const sumBal = Math.max(0, sumBilled - sumPaid);
+  const minPct = Number(feePolicy?.minPercent ?? 60);  const recordAutoPayment = async (e) => {
+    e.preventDefault();
+    const rNo = String(finForm.reg_no || '').trim().toUpperCase(), amt = Number(finForm.amount || 0);
+    if (!rNo || amt <= 0) { if (setMsg) setMsg('Select a student and enter a valid payment amount.'); return; }
+    const target = students.find(s => String(s.reg_no || '').trim().toUpperCase() === rNo);
+    const txRef = 'TX-' + Date.now(), pDate = finForm.payment_date || new Date().toISOString().slice(0, 10), prov = finForm.provider || 'MTN MoMo';
+    if (target) {
+      const newPaid = Number(target.amount_paid || 0) + amt, tot = Number(target.total_fees || 1850000);
+      const newStatus = Number(target.permit_status) === 2 ? 2 : ((tot > 0 ? (newPaid / tot) * 100 : 100) >= minPct ? 1 : 0);
+      const rec = { id: txRef, tx_ref: txRef, reg_no: target.reg_no, full_name: target.full_name, amount: amt, total_paid: newPaid, total_fees: tot, payment_date: pDate, provider: prov, permit_status: newStatus };
+      setPayLedger(prev => { const next = [rec, ...prev].slice(0, 200); try { localStorage.setItem('seeta_payment_ledger', JSON.stringify(next)); } catch {} return next; });
+      if (setRegistry && syncAndCacheRegistry) setRegistry(p => syncAndCacheRegistry({ ...p, students: p.students.map(x => x.reg_no === target.reg_no ? { ...x, amount_paid: newPaid, permit_status: newStatus } : x) }));
+      setSelectedFinReg(target.reg_no);
+      if (setMsg) setMsg('Recorded UGX ' + amt.toLocaleString() + ' via ' + prov + ' (' + pDate + ') for ' + target.full_name + ' - Eligibility: ' + (newStatus ? 'CLEARED' : 'HELD'));
+    }
+    setFinForm({ ...finForm, amount: '' });
+    try { const r = await apiRequest('/api/finance/payment-webhook', { token, method: 'POST', body: JSON.stringify({ reg_no: rNo, amount: amt, provider: prov, payment_date: pDate, tx_ref: txRef }) }); if (r?.message && setMsg) setMsg(r.message); if (load) load(); } catch {}
+  };
+  const st = students.find(s => String(s.reg_no || '').toUpperCase() === String(selectedFinReg || finForm.reg_no || '').toUpperCase());
+  const tot = st ? Number(st.total_fees || 1850000) : 0, paid = st ? Number(st.amount_paid || 0) : 0, bal = Math.max(0, tot - paid);
+  const pct = tot > 0 ? Math.min(100, Math.round((paid / tot) * 100)) : 100, ok = st ? Number(st.permit_status) > 0 : false;
+  const sumBilled = students.reduce((a, s) => a + Number(s.total_fees || 1850000), 0), sumPaid = students.reduce((a, s) => a + Number(s.amount_paid || 0), 0), sumBal = Math.max(0, sumBilled - sumPaid);
   const collRate = sumBilled > 0 ? Math.min(100, Math.round((sumPaid / sumBilled) * 100)) : 100;
   const rows = students.filter(s => (!finSearch || [s.full_name, s.reg_no, s.programme].join(' ').toLowerCase().includes(finSearch.toLowerCase())) && (eligFilter === 'ALL' || (eligFilter === 'CLEARED' && Number(s.permit_status) > 0) || (eligFilter === 'HELD' && Number(s.permit_status) === 0)));
+  const lbl = { fontSize: '11px', fontWeight: '800', color: '#091342', display: 'block', marginBottom: '3px' };
   const th = { padding: '8px 10px', background: '#091342', color: '#fde047', textAlign: 'left', fontSize: '11px', fontWeight: '800', whiteSpace: 'nowrap' };
   const td = { padding: '7px 10px', borderBottom: '1px solid #e2e8f0', fontSize: '12px', verticalAlign: 'middle' };
   const badge = (cl, ov) => ({ padding: '3px 9px', borderRadius: '999px', fontSize: '10px', fontWeight: '800', display: 'inline-block', background: ov ? '#fef9c3' : cl ? '#dcfce7' : '#fee2e2', color: ov ? '#854d0e' : cl ? '#15803d' : '#dc2626', border: '1px solid ' + (ov ? '#fde047' : cl ? '#86efac' : '#fca5a5') });
@@ -20,7 +50,8 @@ export default function FinancePanel({ st, tot, paid, bal, pct, ok, feePolicy, f
     ),
     E('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: '10px' } },
       [['Total Tuition Billed', 'UGX ' + sumBilled.toLocaleString(), '#091342'], ['Total Collected', 'UGX ' + sumPaid.toLocaleString(), '#15803d'], ['Outstanding Balance', 'UGX ' + sumBal.toLocaleString(), '#dc2626'], ['Collection Rate (' + minPct + '% Rule)', collRate + '%', '#b59a3a']].map(([k, v, c]) => E('div', { key: k, style: { background: '#f8fafc', padding: '10px 12px', borderRadius: '8px', border: '1px solid #e2e8f0', borderLeft: '4px solid ' + c } }, E('div', { style: { fontSize: '11px', fontWeight: '700', color: '#64748b' } }, k), E('div', { style: { fontSize: '15px', fontWeight: '900', color: c, marginTop: '2px' } }, v)))
-    ),    st && E('div', { style: { display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap', background: 'linear-gradient(135deg, #060d2e 0%, #091342 100%)', color: '#fff', padding: '14px 16px', borderRadius: '10px', border: '2px solid #b59a3a' } },
+    ),
+    st && E('div', { style: { display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap', background: 'linear-gradient(135deg, #060d2e 0%, #091342 100%)', color: '#fff', padding: '14px 16px', borderRadius: '10px', border: '2px solid #b59a3a' } },
       st.photo_url ? E('img', { src: assetUrl ? assetUrl(st.photo_url) : st.photo_url, alt: '', style: { width: '76px', height: '86px', objectFit: 'cover', borderRadius: '8px', border: '2px solid #fde047', background: '#fff' } }) : E('div', { style: { width: '76px', height: '86px', borderRadius: '8px', border: '2px solid #fde047', background: 'rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: '800', color: '#fde047' } }, 'NO PHOTO'),
       E('div', { style: { flex: 1, minWidth: '220px', fontSize: '13px', lineHeight: '1.65' } },
         E('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' } }, E('span', { style: { fontSize: '16px', fontWeight: '900', color: '#fde047' } }, st.full_name), E('span', { style: badge(ok, Number(st.permit_status) === 2) }, Number(st.permit_status) === 2 ? 'SPECIAL OVERRIDE' : ok ? 'ELIGIBLE / CLEARED' : 'HELD (<' + minPct + '%)')),
@@ -59,11 +90,11 @@ export default function FinancePanel({ st, tot, paid, bal, pct, ok, feePolicy, f
       )
     ),
     E('div', { style: { display: 'grid', gap: '8px' } },
-      E('strong', { style: { fontSize: '13px', color: '#091342' } }, '2. Verified Payment Transactions Ledger (' + ledger.length + ')'),
+      E('strong', { style: { fontSize: '13px', color: '#091342' } }, '2. Verified Payment Transactions Ledger (' + payLedger.length + ')'),
       E('div', { style: { overflowX: 'auto', maxHeight: '190px', border: '1px solid #cbd5e1', borderRadius: '8px', background: '#fff' } },
         E('table', { style: { width: '100%', borderCollapse: 'collapse' } },
           E('thead', null, E('tr', null, ['Date', 'Student Name', 'Reg No', 'Amount Paid', 'Channel', 'Ref', 'Status'].map(h => E('th', { key: h, style: th }, h)))),
-          E('tbody', null, ledger.length === 0 ? E('tr', null, E('td', { colSpan: 7, style: { ...td, textAlign: 'center', color: '#64748b', padding: '14px' } }, 'No MoMo or Bank payments posted yet.')) : ledger.map((p, i) => E('tr', { key: p.tx_ref || i, onClick: () => setSelectedFinReg(p.reg_no), style: { background: i % 2 ? '#f8fafc' : '#fff', cursor: 'pointer' } }, E('td', { style: { ...td, fontWeight: '700' } }, p.payment_date), E('td', { style: { ...td, fontWeight: '800', color: '#091342' } }, p.full_name), E('td', { style: td }, p.reg_no), E('td', { style: { ...td, fontWeight: '800', color: '#15803d' } }, 'UGX ' + Number(p.amount || 0).toLocaleString()), E('td', { style: { ...td, fontWeight: '700' } }, p.provider), E('td', { style: { ...td, fontSize: '11px', color: '#475569' } }, p.tx_ref), E('td', { style: td }, E('span', { style: badge(Number(p.permit_status) > 0, Number(p.permit_status) === 2) }, Number(p.permit_status) > 0 ? 'CLEARED' : 'HELD')))))
+          E('tbody', null, payLedger.length === 0 ? E('tr', null, E('td', { colSpan: 7, style: { ...td, textAlign: 'center', color: '#64748b', padding: '14px' } }, 'No MoMo or Bank payments posted yet.')) : payLedger.map((p, i) => E('tr', { key: p.tx_ref || i, onClick: () => setSelectedFinReg(p.reg_no), style: { background: i % 2 ? '#f8fafc' : '#fff', cursor: 'pointer' } }, E('td', { style: { ...td, fontWeight: '700' } }, p.payment_date), E('td', { style: { ...td, fontWeight: '800', color: '#091342' } }, p.full_name), E('td', { style: td }, p.reg_no), E('td', { style: { ...td, fontWeight: '800', color: '#15803d' } }, 'UGX ' + Number(p.amount || 0).toLocaleString()), E('td', { style: { ...td, fontWeight: '700' } }, p.provider), E('td', { style: { ...td, fontSize: '11px', color: '#475569' } }, p.tx_ref), E('td', { style: td }, E('span', { style: badge(Number(p.permit_status) > 0, Number(p.permit_status) === 2) }, Number(p.permit_status) > 0 ? 'CLEARED' : 'HELD')))))
         )
       )
     )
