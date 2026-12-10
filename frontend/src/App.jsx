@@ -64,9 +64,34 @@ useEffect(() => {
     const body = mode === 'LOGIN' ? { panel, username, password, invigilatorName } : mode === 'CHANGE' ? { panel, username, currentPassword: password, newPassword } : { panel, username, verificationValue: verifyVal, newPassword };
     try {
       const data = await apiRequest(url, { method: 'POST', body: JSON.stringify(body) });
-      if (mode === 'LOGIN') setAuth(data);
+            if (mode === 'LOGIN') {
+        if (data?.permitData && data?.regNo) {
+          try { localStorage.setItem('seeta_instant_permit_' + String(data.regNo).trim().toUpperCase(), JSON.stringify(data.permitData)); } catch {}
+        }
+        setAuth(data);
+      }
       else { setMsg({ err: false, text: data.message }); setPassword(''); setNewPassword(''); }
-    } catch (error) { setMsg({ err: true, text: error.message || 'Cannot connect to the local service.' }); }
+        } catch (error) {
+      if (mode === 'LOGIN' && panel === 'STUDENT') {
+        try {
+          const cached = JSON.parse(localStorage.getItem('seeta_admin_registry_cache') || 'null');
+          const uN = username.replace(/\s+/g, ' ').trim().toUpperCase();
+          const pN = password.replace(/\s+/g, ' ').trim().toUpperCase();
+          const hit = (cached?.students || []).find(st => {
+            const fn = String(st.full_name || '').replace(/\s+/g, ' ').trim().toUpperCase();
+            const rn = String(st.reg_no || '').replace(/\s+/g, ' ').trim().toUpperCase();
+            return ((fn && fn === uN) || (rn && rn === uN)) && (pN === rn || (fn && pN === fn));
+          });
+          if (hit) {
+            const hp = (cached?.papers || []).filter(x => String(x.reg_no || '').trim().toUpperCase() === String(hit.reg_no || '').trim().toUpperCase());
+            localStorage.setItem('seeta_instant_permit_' + String(hit.reg_no).trim().toUpperCase(), JSON.stringify({ student: hit, papers: hp }));
+            setAuth({ token: 'offline-student', role: 'STUDENT', regNo: hit.reg_no, name: hit.full_name });
+            return;
+          }
+        } catch {}
+      }
+      setMsg({ err: true, text: error.message || 'Cannot connect to the service.' });
+    }
   };
 
   const Watermark = () => (

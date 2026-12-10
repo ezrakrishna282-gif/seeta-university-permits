@@ -89,11 +89,18 @@ app.post('/api/portal/login', async (req,res) => {
     if(!rows.length)return res.status(401).json({error:'Invalid credentials.'});
     const s=rows[0]; return res.json({token:jwt.sign({role:panel},SECRET,{expiresIn:'8h'}),role:panel,name:s.full_name||u});
   }
-  const [rows]=await pool.query('SELECT * FROM su_students WHERE LOWER(TRIM(full_name))=LOWER(?) OR UPPER(TRIM(reg_no))=UPPER(?)',[u,u]);
-  if(!rows.length)return res.status(404).json({error:'Student name not found.'});
-  const s=rows[0];
-  const valid=s.custom_password?p===s.custom_password:p.toUpperCase()===s.reg_no.toUpperCase();
-  if(!valid)return res.status(401).json({error:'Invalid password.'});
+    const uNorm = u.replace(/\s+/g, ' ').trim().toUpperCase();
+  const pNorm = p.replace(/\s+/g, ' ').trim().toUpperCase();
+  const [allSt] = await pool.query('SELECT * FROM su_students');
+  const s = allSt.find(st => {
+    const fn = String(st.full_name || '').replace(/\s+/g, ' ').trim().toUpperCase();
+    const rn = String(st.reg_no || '').replace(/\s+/g, ' ').trim().toUpperCase();
+    const matchUser = (fn && fn === uNorm) || (rn && rn === uNorm);
+    if (!matchUser) return false;
+    if (st.custom_password) return p === st.custom_password;
+    return pNorm === rn || (fn && pNorm === fn);
+  });
+  if (!s) return res.status(401).json({ error: 'Student Full Name or Registration Number did not match our records.' });
     const [loginPapers] = await pool.query('SELECT * FROM su_student_papers WHERE UPPER(reg_no)=UPPER(?) ORDER BY exam_date ASC, id ASC', [s.reg_no]);
   const today = todayEAT();
   const enrichedPapers = loginPapers.map(p => ({ ...p, paper_qr_token: buildPaperQrToken(s, p), is_expired: Boolean(String(p.exam_date || '').slice(0, 10) && String(p.exam_date || '').slice(0, 10) < today) }));
