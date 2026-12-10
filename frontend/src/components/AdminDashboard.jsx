@@ -255,18 +255,6 @@ const exportCsv = () => {
           <button type="button" onClick={() => setShowTheme(v => !v)} style={{ background: '#f8fafc', border: '1px solid #cbd5e1', padding: '7px 11px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', cursor: 'pointer', minHeight: '34px' }}>Theme</button>
         </div>
       </div>
-      {showFinance && (() => {
-        const st = registry.students.find(s => String(s.reg_no || '').toUpperCase() === String(selectedFinReg || finForm.reg_no || '').toUpperCase());
-        const tot = st ? Number(st.total_fees || 1850000) : 0, paid = st ? Number(st.amount_paid || 0) : 0, bal = Math.max(0, tot - paid);
-        const pct = tot > 0 ? Math.min(100, Math.round((paid / tot) * 100)) : 100, ok = st ? Number(st.permit_status) > 0 : false;
-        return <FinancePanel st={st} tot={tot} paid={paid} bal={bal} pct={pct} ok={ok} feePolicy={feePolicy} finForm={finForm} setFinForm={setFinForm} setSelectedFinReg={setSelectedFinReg} recordAutoPayment={recordAutoPayment} setShowFinance={setShowFinance} registry={registry} finSearch={finSearch} setFinSearch={setFinSearch} payLedger={payLedger} assetUrl={assetUrl} card={card} inp={inp} lbl={lbl} />;
-      })()}
-      {showFinance && (() => {
-        const st = registry.students.find(s => String(s.reg_no || '').toUpperCase() === String(selectedFinReg || finForm.reg_no || '').toUpperCase());
-        const tot = st ? Number(st.total_fees || 1850000) : 0, paid = st ? Number(st.amount_paid || 0) : 0, bal = Math.max(0, tot - paid);
-        const pct = tot > 0 ? Math.min(100, Math.round((paid / tot) * 100)) : 100, ok = st ? Number(st.permit_status) > 0 : false;
-        return <FinancePanel st={st} tot={tot} paid={paid} bal={bal} pct={pct} ok={ok} feePolicy={feePolicy} finForm={finForm} setFinForm={setFinForm} setSelectedFinReg={setSelectedFinReg} recordAutoPayment={recordAutoPayment} setShowFinance={setShowFinance} registry={registry} finSearch={finSearch} setFinSearch={setFinSearch} payLedger={payLedger} assetUrl={assetUrl} card={card} inp={inp} lbl={lbl} />;
-      })()}
       {showFinance && <FinancePanel registry={registry} setRegistry={setRegistry} syncAndCacheRegistry={syncAndCacheRegistry} feePolicy={feePolicy} token={token} setMsg={setMsg} load={load} setShowFinance={setShowFinance} assetUrl={assetUrl} card={card} inp={inp} />}
       {showTheme && (
         <div style={{ ...card, display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
@@ -588,7 +576,6 @@ const exportCsv = () => {
             </div>
           </div>
         );
-      })()}
     </div>
   );
 }
