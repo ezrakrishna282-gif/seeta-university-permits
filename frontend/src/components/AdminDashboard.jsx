@@ -143,7 +143,29 @@ const saveBulkModules = async (e) => {
   setBulkMods([{ module_code: '', module_name: '', lecturer_name: '', invigilator_name: '', exam_date: '', exam_time: '09:00 AM - 12:00 PM', venue: 'MAIN HALL A' }]);
   load();
 };
-const saveBatchStudents = async (e) => {
+  const autoFillCourseModules = (fac, crs) => {
+    const cNorm = String(crs || '').trim().toLowerCase();
+    const fNorm = String(fac || '').trim().toLowerCase();
+    if (!cNorm) return;
+    const matched = (registry.modules || []).filter(m => {
+      const mc = String(m.course_name || '').trim().toLowerCase();
+      const mf = String(m.faculty_name || '').trim().toLowerCase();
+      return mc === cNorm && (!fNorm || !mf || mf === fNorm);
+    });
+    if (matched.length > 0) {
+      setBatchPapers(matched.map(m => ({
+        module_code: m.module_code || '',
+        module_name: m.module_name || '',
+        lecturer_name: m.lecturer_name || '',
+        invigilator_name: m.invigilator_name || '',
+        exam_date: m.exam_date ? String(m.exam_date).slice(0, 10) : '2026-12-15',
+        exam_time: m.exam_time || '09:00 AM - 12:00 PM',
+        venue: m.venue || 'MAIN HALL A'
+      })));
+      setMsg('Auto-filled ' + matched.length + ' registered module(s) for ' + crs + '.');
+    }
+  };
+  const saveBatchStudents = async (e) => {
   e.preventDefault();
   const valid = batchStudents.filter(r => r.reg_no && r.full_name);
   if (!valid.length) { setMsg('Enter at least one Reg No and Full Name.'); return; }
@@ -219,69 +241,10 @@ const exportCsv = () => {
 
       {msg && <div style={{ padding: '10px 14px', background: '#ecfdf5', color: '#065f46', border: '1px solid #a7f3d0', borderRadius: '8px', fontSize: '13px', fontWeight: '600', display: 'flex', justifyContent: 'space-between' }}><span>{msg}</span><button onClick={() => setMsg('')} style={{ background: 'none', border: 0, cursor: 'pointer', minHeight: 'auto' }}>x</button></div>}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(175px,1fr))', gap: '12px' }}>
-        <div style={{ ...card, borderLeft: '4px solid #091342' }}><small style={lbl}>Total Candidates</small><div style={{ fontSize: '22px', fontWeight: '800', color: '#091342' }}>{registry.students.length}</div></div>
-        <div style={{ ...card, borderLeft: '4px solid #16a34a' }}><small style={lbl}>Cleared Permits</small><div style={{ fontSize: '22px', fontWeight: '800', color: '#16a34a' }}>{registry.students.filter(s => s.permit_status > 0).length}</div></div>
-        <div style={{ ...card, borderLeft: '4px solid #dc2626' }}><small style={lbl}>Held / Suspended</small><div style={{ fontSize: '22px', fontWeight: '800', color: '#dc2626' }}>{registry.students.filter(s => s.permit_status === 0).length}</div></div>
-        <div style={{ ...card, borderLeft: '4px solid #b59a3a' }}><small style={lbl}>Tuition Collected</small><div style={{ fontSize: '18px', fontWeight: '800', color: '#091342' }}>UGX {registry.students.reduce((a, x) => a + Number(x.amount_paid || 0), 0).toLocaleString()}</div></div>
-      </div>
-
-      <div style={{ ...card, padding: '10px 14px', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-          {[['students', 'Permits & Candidates'], ['registry', 'Courses, Staff & Rooms'], ['reports', 'Hall Reports'], ['audit', 'Security Log']].map(([id, t]) => (
-            <button key={id} onClick={() => setTab(id)} style={{ padding: '7px 13px', border: 0, borderRadius: '6px', cursor: 'pointer', background: tab === id ? '#091342' : '#f1f5f9', color: tab === id ? '#fff' : '#334155', fontWeight: '700', fontSize: '13px', minHeight: '34px' }}>{t}</button>
-          ))}
-        </div>
-        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-          <button type="button" onClick={payWebhook} style={{ background: '#0f766e', color: '#fff', border: 0, padding: '7px 11px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', cursor: 'pointer', minHeight: '34px' }}>+ MoMo / Bank</button>
-          <button type="button" onClick={exportCsv} style={{ background: '#b59a3a', color: '#091342', border: 0, padding: '7px 11px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', cursor: 'pointer', minHeight: '34px' }}>Export CSV</button>
-          <button type="button" onClick={() => setShowTheme(v => !v)} style={{ background: '#f8fafc', border: '1px solid #cbd5e1', padding: '7px 11px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', cursor: 'pointer', minHeight: '34px' }}>Theme</button>
-        </div>
-      </div>
-
-      {showTheme && (
-        <div style={{ ...card, display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
-          <strong style={{ fontSize: '13px' }}>Permit Colors:</strong>
-          {[['White', '#ffffff', '#091342'], ['Ivory', '#fefce8', '#854d0e'], ['Sky', '#e0f2fe', '#075985'], ['Mint', '#dcfce7', '#166534']].map(([n, bg, bd]) => (
-            <button key={n} type="button" onClick={() => saveTheme({ ...theme, bgColor: bg, borderColor: bd })} style={{ background: bg, color: bd, border: '1.5px solid ' + bd, padding: '4px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', minHeight: '30px' }}>{n}</button>
-          ))}
-          <input value={theme.permitTitle} onChange={e => saveTheme({ ...theme, permitTitle: e.target.value })} style={{ ...inp, maxWidth: '240px' }} />
-        </div>
-      )}
-      {tab === 'students' && (
-        <div style={{ display: 'grid', gap: '14px' }}>
-          <div style={{ ...card, padding: '10px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-            <span style={{ fontSize: '13px', fontWeight: '700', color: '#091342' }}>Clearance Rule: <b style={{ color: '#16a34a' }}>{feePolicy.phaseName} ({feePolicy.minPercent}%)</b></span>
-            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
-              {[['Mod 1 (60%)', 'MODULE ONE EXAMS', 60], ['Mod 2 (80%)', 'MODULE TWO EXAMS', 80], ['Finals (100%)', 'FINAL EXAMS', 100]].map(([l, ph, pct]) => (
-                <button key={l} type="button" onClick={() => applyPolicy(ph, pct)} style={{ background: Number(feePolicy.minPercent) === pct ? '#091342' : '#f1f5f9', color: Number(feePolicy.minPercent) === pct ? '#fde047' : '#091342', border: '1px solid #cbd5e1', padding: '4px 9px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', minHeight: '30px' }}>{l}</button>
-              ))}
-              <input type="number" min={0} max={100} value={feePolicy.minPercent} onChange={e => setFeePolicy({ ...feePolicy, minPercent: e.target.value })} style={{ ...inp, width: '60px', padding: '4px 6px', minHeight: '30px' }} />
-              <button type="button" onClick={() => applyPolicy(feePolicy.phaseName, feePolicy.minPercent)} style={{ background: '#16a34a', color: '#fff', border: 0, padding: '4px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', minHeight: '30px' }}>Apply</button>
-            </div>
-          </div>
-          {showReg && (
-            <form onSubmit={saveBatchStudents} style={{ ...card, borderTop: '4px solid #091342', display: 'grid', gap: '12px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', borderBottom: '1px solid #e2e8f0', paddingBottom: '8px' }}>
-                <div>
-                  <h3 style={{ margin: 0, fontSize: '15px', color: '#091342' }}>Batch Candidate Registration ({batchStudents.length} Student{batchStudents.length > 1 ? 's' : ''})</h3>
-                  <small style={{ color: '#64748b' }}>Set shared Faculty, Programme &amp; Exam Paper once, then add multiple student rows below.</small>
-                </div>
-                <div style={{ display: 'flex', gap: '6px' }}>
-                  <button type="button" onClick={() => setBatchStudents([...batchStudents, { reg_no: '', full_name: '', amount_paid: student.total_fees || 1850000, gender: 'Male', photo_url: '', _prev: '' }])} style={{ background: '#0f766e', color: '#fff', border: 0, padding: '6px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', minHeight: '32px' }}>+ Add Student Row</button>
-                  <button type="button" onClick={() => setShowReg(false)} style={{ background: '#f1f5f9', border: 0, padding: '6px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', minHeight: '32px' }}>Close</button>
-                </div>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(175px,1fr))', gap: '8px', background: '#f8fafc', padding: '10px', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
-                <div><label style={lbl}>Shared Faculty *</label><input style={inp} list="dl-fac" placeholder="Faculty" value={student.faculty_name} onChange={e => setStudent({ ...student, faculty_name: e.target.value })} required /></div>
-                <div><label style={lbl}>Shared Programme *</label><input style={inp} list="dl-crs" placeholder="Course" value={student.programme} onChange={e => setStudent({ ...student, programme: e.target.value })} required /></div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))', gap: '8px', background: '#f8fafc', padding: '10px', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
+                <div><label style={lbl}>Shared Faculty *</label><input style={inp} list="dl-fac" placeholder="Select or Type Faculty" value={student.faculty_name} onChange={e => { const v = e.target.value; setStudent({ ...student, faculty_name: v }); autoFillCourseModules(v, student.programme); }} required /></div>
+                <div><label style={lbl}>Shared Programme / Course *</label><input style={inp} list="dl-crs" placeholder="Select or Type Course" value={student.programme} onChange={e => { const v = e.target.value; setStudent({ ...student, programme: v }); autoFillCourseModules(student.faculty_name, v); }} required /></div>
                 <div><label style={lbl}>Tuition Billed (UGX)</label><input style={inp} type="number" value={student.total_fees} onChange={e => setStudent({ ...student, total_fees: e.target.value })} /></div>
-                <div><label style={lbl}>Module Code</label><input style={inp} list="dl-mc" placeholder="Select/Type" value={student.quick_module_code} onChange={e => { const v = e.target.value.toUpperCase(); const m = allMods.find(x => x.module_code === v); setStudent({ ...student, quick_module_code: v, quick_module_name: m?.module_name || student.quick_module_name, quick_lecturer: m?.lecturer_name || student.quick_lecturer, quick_invigilator: m?.invigilator_name || student.quick_invigilator, quick_venue: m?.venue || student.quick_venue }); }} /></div>
-                <div><label style={lbl}>Module Name</label><input style={inp} list="dl-mn" placeholder="Select/Type" value={student.quick_module_name} onChange={e => setStudent({ ...student, quick_module_name: e.target.value })} /></div>
-                <div><label style={lbl}>Lecturer</label><input style={inp} list="dl-lec" placeholder="Select/Type" value={student.quick_lecturer} onChange={e => setStudent({ ...student, quick_lecturer: e.target.value })} /></div>
-                <div><label style={lbl}>Invigilator</label><input style={inp} list="dl-inv" placeholder="Select/Type" value={student.quick_invigilator} onChange={e => setStudent({ ...student, quick_invigilator: e.target.value })} /></div>
-                <div><label style={lbl}>Exam Room</label><input style={inp} list="dl-ven" placeholder="MAIN HALL A" value={student.quick_venue} onChange={e => setStudent({ ...student, quick_venue: e.target.value.toUpperCase() })} /></div>
               </div>
 
                             <div style={{ background: '#f8fafc', padding: '10px', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
@@ -324,7 +287,7 @@ const exportCsv = () => {
             <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
               <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                 <h3 style={{ margin: 0, fontSize: '15px', color: '#091342' }}>Saved & Registered Students ({filtered.length} of {registry.students.length})</h3>
-                <button type="button" onClick={() => setShowReg(v => !v)} style={{ background: '#091342', color: '#fde047', border: 0, padding: '6px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', minHeight: '32px' }}>{showReg ? 'Hide Form' : '+ Add / Register Student'}</button>
+                <button type="button" onClick={() => { setShowReg(v => { if (!v) autoFillCourseModules(student.faculty_name, student.programme); return !v; }); }} style={{ background: '#091342', color: '#fde047', border: 0, padding: '6px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', minHeight: '32px' }}>{showReg ? 'Hide Form' : '+ Add / Register Student'}</button>
               </div>
               <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                 <input placeholder="Search..." value={search} onChange={e => setSearch(e.target.value)} style={{ ...inp, width: '165px', minHeight: '32px' }} />
