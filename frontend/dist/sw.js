@@ -1,4 +1,4 @@
-const CACHE = 'seeta-permits-mobile-202612101944' + Date.now();
+const CACHE = 'seeta-permits-mobfix-202612101951' + Date.now();
 self.addEventListener('install', e => { self.skipWaiting(); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
