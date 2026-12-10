@@ -2,6 +2,11 @@
 	"appId": "ug.ac.seeta.permits",
 	"appName": "Seeta University Permits",
 	"webDir": "dist",
+	"server": {
+		"url": "https://seeta-university-permits.onrender.com",
+		"cleartext": false,
+		"androidScheme": "https"
+	},
 	"android": {
 		"allowMixedContent": true
 	}

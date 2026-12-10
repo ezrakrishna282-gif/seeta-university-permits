@@ -106,7 +106,7 @@ useEffect(() => {
             <img src="./seeta.logo.png" alt="" style={{ width: '48px', height: '48px', background: '#fff', padding: '3px', borderRadius: '6px', objectFit: 'contain' }} />
             <div><h2 style={{ margin: 0, fontSize: '18px' }}>SEETA UNIVERSITY  |  {auth.role} PANEL</h2><small style={{ color: '#e2d18b' }}>Welcome, {auth.name}</small></div>
           </div>
-          <button onClick={() => setAuth(null)} style={{ padding: '8px 16px', background: '#dc2626', color: '#fff', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: 'pointer' }}>Sign Out</button>
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}><button type='button' onClick={() => { if ('caches' in window) caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))).finally(() => window.location.reload()); else window.location.reload(); }} style={{ padding: '8px 12px', background: '#b59a3a', color: '#091342', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: 'pointer' }}>↻ Refresh</button><button onClick={() => setAuth(null)} style={{ padding: '8px 16px', background: '#dc2626', color: '#fff', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: 'pointer' }}>Sign Out</button></div>
         </nav>
         <div style={{ position: 'relative', zIndex: 1, maxWidth: '1120px', margin: '25px auto', padding: '0 20px' }}>
           <SafeBoundary>{auth.role === 'ADMIN' && <AdminDashboard token={auth.token} />}{auth.role === 'INVIGILATOR' && <InvigilatorPortal token={auth.token} name={auth.name} />}{auth.role === 'STUDENT' && <StudentPortal regNo={auth.regNo} token={auth.token} />}</SafeBoundary>
