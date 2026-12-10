@@ -282,6 +282,31 @@ const exportCsv = () => {
               <button type="button" onClick={() => applyPolicy(feePolicy.phaseName, feePolicy.minPercent)} style={{ background: '#16a34a', color: '#fff', border: 0, padding: '4px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', minHeight: '30px' }}>Apply</button>
             </div>
           </div>
+          <form onSubmit={saveBulkModules} style={{ ...card, gridColumn: '1 / -1', display: 'grid', gap: '10px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+              <h3 style={{ margin: 0, fontSize: '15px', color: '#091342' }}>Batch Register &amp; Schedule Modules ({bulkMods.length} Row{bulkMods.length > 1 ? 's' : ''})</h3>
+              <button type="button" onClick={() => setBulkMods([...bulkMods, { module_code: '', module_name: '', lecturer_name: '', invigilator_name: '', exam_date: bulkMods[0]?.exam_date || '', exam_time: '09:00 AM - 12:00 PM', venue: 'MAIN HALL A' }])} style={{ background: '#0f766e', color: '#fff', border: 0, padding: '6px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', minHeight: '32px' }}>+ Add Another Module Row</button>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+              <input style={inp} list="dl-fac" placeholder="Select or Type Faculty *" value={module.faculty_name} onChange={e => setModule({ ...module, faculty_name: e.target.value })} required />
+              <input style={inp} list="dl-crs" placeholder="Select or Type Course / Programme *" value={module.course_name} onChange={e => setModule({ ...module, course_name: e.target.value })} required />
+            </div>
+            {bulkMods.map((bm, idx) => (
+              <div key={idx} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(145px,1fr))', gap: '6px', padding: '8px', background: '#f8fafc', borderRadius: '6px', border: '1px solid #cbd5e1', alignItems: 'center' }}>
+                <input style={inp} list="dl-mc" placeholder="Code (Select/Type)" value={bm.module_code} onChange={e => { const v = e.target.value.toUpperCase(); const m = allMods.find(x => x.module_code === v); const cp = [...bulkMods]; cp[idx] = { ...bm, module_code: v, module_name: m?.module_name || bm.module_name }; setBulkMods(cp); }} required />
+                <input style={inp} list="dl-mn" placeholder="Module Name (Select/Type)" value={bm.module_name} onChange={e => { const v = e.target.value; const m = allMods.find(x => x.module_name === v); const cp = [...bulkMods]; cp[idx] = { ...bm, module_name: v, module_code: m?.module_code || bm.module_code }; setBulkMods(cp); }} required />
+                <input style={inp} list="dl-lec" placeholder="Lecturer (Select/Type)" value={bm.lecturer_name} onChange={e => { const cp = [...bulkMods]; cp[idx] = { ...bm, lecturer_name: e.target.value }; setBulkMods(cp); }} />
+                <input style={inp} list="dl-inv" placeholder="Invigilator (Select/Type)" value={bm.invigilator_name} onChange={e => { const cp = [...bulkMods]; cp[idx] = { ...bm, invigilator_name: e.target.value }; setBulkMods(cp); }} />
+                <input style={inp} type="date" value={bm.exam_date} onChange={e => { const cp = [...bulkMods]; cp[idx] = { ...bm, exam_date: e.target.value }; setBulkMods(cp); }} required />
+                <input style={inp} list="dl-tm" placeholder="Time" value={bm.exam_time} onChange={e => { const cp = [...bulkMods]; cp[idx] = { ...bm, exam_time: e.target.value }; setBulkMods(cp); }} />
+                <div style={{ display: 'flex', gap: '4px' }}>
+                  <input style={inp} list="dl-ven" placeholder="Room" value={bm.venue} onChange={e => { const cp = [...bulkMods]; cp[idx] = { ...bm, venue: e.target.value.toUpperCase() }; setBulkMods(cp); }} />
+                  {bulkMods.length > 1 && <button type="button" onClick={() => setBulkMods(bulkMods.filter((_, j) => j !== idx))} style={{ background: '#fee2e2', color: '#991b1b', border: 0, borderRadius: '6px', padding: '0 8px', fontWeight: '700', minHeight: '34px' }}>x</button>}
+                </div>
+              </div>
+            ))}
+            <button type="submit" style={{ background: '#091342', color: '#fff', border: 0, borderRadius: '6px', fontWeight: '700', padding: '10px' }}>Save All Modules ({bulkMods.length})</button>
+          </form>
           {showReg && (
             <form onSubmit={saveBatchStudents} style={{ ...card, borderTop: '4px solid #091342', display: 'grid', gap: '12px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', borderBottom: '1px solid #e2e8f0', paddingBottom: '8px' }}>
@@ -415,31 +440,6 @@ const exportCsv = () => {
             <input style={inp} placeholder="Username (optional)" value={invigForm.username} onChange={e => setInvigForm({ ...invigForm, username: e.target.value })} />
             <input style={inp} placeholder="Password" value={invigForm.password} onChange={e => setInvigForm({ ...invigForm, password: e.target.value })} />
             <button style={{ background: '#091342', color: '#fff', border: 0, borderRadius: '6px' }}>Save Invigilator</button>
-          </form>
-          <form onSubmit={saveBulkModules} style={{ ...card, gridColumn: '1 / -1', display: 'grid', gap: '10px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-              <h3 style={{ margin: 0, fontSize: '15px', color: '#091342' }}>Batch Register &amp; Schedule Modules ({bulkMods.length} Row{bulkMods.length > 1 ? 's' : ''})</h3>
-              <button type="button" onClick={() => setBulkMods([...bulkMods, { module_code: '', module_name: '', lecturer_name: '', invigilator_name: '', exam_date: bulkMods[0]?.exam_date || '', exam_time: '09:00 AM - 12:00 PM', venue: 'MAIN HALL A' }])} style={{ background: '#0f766e', color: '#fff', border: 0, padding: '6px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', minHeight: '32px' }}>+ Add Another Module Row</button>
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-              <input style={inp} list="dl-fac" placeholder="Select or Type Faculty *" value={module.faculty_name} onChange={e => setModule({ ...module, faculty_name: e.target.value })} required />
-              <input style={inp} list="dl-crs" placeholder="Select or Type Course / Programme *" value={module.course_name} onChange={e => setModule({ ...module, course_name: e.target.value })} required />
-            </div>
-            {bulkMods.map((bm, idx) => (
-              <div key={idx} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(145px,1fr))', gap: '6px', padding: '8px', background: '#f8fafc', borderRadius: '6px', border: '1px solid #cbd5e1', alignItems: 'center' }}>
-                <input style={inp} list="dl-mc" placeholder="Code (Select/Type)" value={bm.module_code} onChange={e => { const v = e.target.value.toUpperCase(); const m = allMods.find(x => x.module_code === v); const cp = [...bulkMods]; cp[idx] = { ...bm, module_code: v, module_name: m?.module_name || bm.module_name }; setBulkMods(cp); }} required />
-                <input style={inp} list="dl-mn" placeholder="Module Name (Select/Type)" value={bm.module_name} onChange={e => { const v = e.target.value; const m = allMods.find(x => x.module_name === v); const cp = [...bulkMods]; cp[idx] = { ...bm, module_name: v, module_code: m?.module_code || bm.module_code }; setBulkMods(cp); }} required />
-                <input style={inp} list="dl-lec" placeholder="Lecturer (Select/Type)" value={bm.lecturer_name} onChange={e => { const cp = [...bulkMods]; cp[idx] = { ...bm, lecturer_name: e.target.value }; setBulkMods(cp); }} />
-                <input style={inp} list="dl-inv" placeholder="Invigilator (Select/Type)" value={bm.invigilator_name} onChange={e => { const cp = [...bulkMods]; cp[idx] = { ...bm, invigilator_name: e.target.value }; setBulkMods(cp); }} />
-                <input style={inp} type="date" value={bm.exam_date} onChange={e => { const cp = [...bulkMods]; cp[idx] = { ...bm, exam_date: e.target.value }; setBulkMods(cp); }} required />
-                <input style={inp} list="dl-tm" placeholder="Time" value={bm.exam_time} onChange={e => { const cp = [...bulkMods]; cp[idx] = { ...bm, exam_time: e.target.value }; setBulkMods(cp); }} />
-                <div style={{ display: 'flex', gap: '4px' }}>
-                  <input style={inp} list="dl-ven" placeholder="Room" value={bm.venue} onChange={e => { const cp = [...bulkMods]; cp[idx] = { ...bm, venue: e.target.value.toUpperCase() }; setBulkMods(cp); }} />
-                  {bulkMods.length > 1 && <button type="button" onClick={() => setBulkMods(bulkMods.filter((_, j) => j !== idx))} style={{ background: '#fee2e2', color: '#991b1b', border: 0, borderRadius: '6px', padding: '0 8px', fontWeight: '700', minHeight: '34px' }}>x</button>}
-                </div>
-              </div>
-            ))}
-            <button type="submit" style={{ background: '#091342', color: '#fff', border: 0, borderRadius: '6px', fontWeight: '700', padding: '10px' }}>Save All Modules ({bulkMods.length})</button>
           </form>
         </div>
       )}
