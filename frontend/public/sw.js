@@ -1,4 +1,4 @@
-const CACHE = 'seeta-permits-fastsplash-202612101827' + Date.now();
+const CACHE = 'seeta-permits-loginfix-202612101833' + Date.now();
 self.addEventListener('install', e => { self.skipWaiting(); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));

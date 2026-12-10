@@ -42,7 +42,7 @@ useEffect(() => {
   const [password, setPassword] = useState(''); const [showPwd, setShowPwd] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [verifyVal, setVerifyVal] = useState('');
-  const [msg, setMsg] = useState({ err: false, text: '' });
+  const [msg, setMsg] = useState({ err: false, text: '' }); const [busy, setBusy] = useState(false);
   const [serviceStatus, setServiceStatus] = useState('starting');
 
   useEffect(() => {
@@ -55,11 +55,11 @@ useEffect(() => {
     return () => { active = false; window.clearInterval(timer); };
   }, []);
 
-  const switchCard = (p) => { setPanel(p); setMode('LOGIN'); setMsg({ err: false, text: '' }); setUsername(''); setInvigilatorName(''); setPassword(''); setNewPassword(''); setVerifyVal(''); };
+  const switchCard = (p) => { setPanel(p); setMode('LOGIN'); if (busy) return; setMsg({ err: false, text: '' }); setBusy(true); setUsername(''); setInvigilatorName(''); setPassword(''); setNewPassword(''); setVerifyVal(''); };
 
     const submitForm = async (e) => {
     e.preventDefault();
-    setMsg({ err: false, text: '' });
+    if (busy) return; setMsg({ err: false, text: '' }); setBusy(true);
         if (mode === 'LOGIN' && (panel === 'ADMIN' || panel === 'INVIGILATOR')) {
       const uU = username.trim().toUpperCase();
       const pT = password.trim();
@@ -69,7 +69,7 @@ useEffect(() => {
         apiRequest('/api/portal/login', { method: 'POST', body: JSON.stringify({ panel, username, password }) }).then(d => {
           if (d?.token) { try { localStorage.setItem('seeta_admin_jwt', d.token); } catch {} setAuth(d); }
         }).catch(() => {});
-        return;
+        setBusy(false); return;
       }
       if (panel === 'INVIGILATOR' && uU === 'INVIGILATOR' && pT === 'invigilator@SU') {
         const invDisplay = invigilatorName.trim() || 'Dr. Sarah Namukasa';
@@ -78,7 +78,7 @@ useEffect(() => {
         apiRequest('/api/portal/login', { method: 'POST', body: JSON.stringify({ panel, username, password, invigilatorName }) }).then(d => {
           if (d?.token) { try { localStorage.setItem('seeta_invig_jwt', d.token); } catch {} setAuth({ ...d, name: invDisplay }); }
         }).catch(() => {});
-        return;
+        setBusy(false); return;
       }
     }
     if (mode === 'LOGIN' && panel === 'STUDENT') {
@@ -108,7 +108,7 @@ useEffect(() => {
             }
             if (d?.token) setAuth(d);
           }).catch(() => {});
-          return;
+          setBusy(false); return;
         }
       } catch {}
     }
@@ -120,9 +120,9 @@ useEffect(() => {
         if (data?.permitData && data?.regNo) {
           try { localStorage.setItem('seeta_instant_permit_' + String(data.regNo).trim().toUpperCase(), JSON.stringify(data.permitData)); } catch {}
         }
-        setAuth(data);
+        setAuth(data); setBusy(false);
       } else { setMsg({ err: false, text: data.message }); setPassword(''); setNewPassword(''); }
-    } catch (error) { setMsg({ err: true, text: error.message || 'Cannot connect to the service.' }); }
+    } catch (error) { setBusy(false); setMsg({ err: true, text: error.name === 'AbortError' ? 'Server waking up — please tap Sign In again.' : (error.message || 'Cannot connect.') }); }
   };
 
   const Watermark = () => (
