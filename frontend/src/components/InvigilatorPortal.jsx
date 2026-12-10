@@ -21,16 +21,28 @@ export default function InvigilatorPortal({ token, name }) {
     return () => { if (scannerRef.current) scannerRef.current.stop().catch(() => {}); };
   }, [token]);
 
-  const verifyCode = async (codeToVerify, manualOverride = false) => {
+    const verifyCode = async (codeToVerify, manualOverride = false) => {
     const clean = extractQrReg(codeToVerify);
     if (!clean) return;
     setQrToken(clean);
     try {
-      const out = await apiRequest('/api/invigilator/verify', { token, method: 'POST', body: JSON.stringify({ qrToken: clean, venue: examPaper ? venue + ' [' + examPaper + ']' : venue, moduleCode: examPaper, manualOverride }) });
+      const cached = JSON.parse(localStorage.getItem('seeta_offline_roster') || '{}');
+      const parts = clean.split('|');
+      const regGuess = (parts[0] === 'SU-SEC' || parts[0] === 'SU-PAPER') && parts[1] ? parts[1] : clean;
+      const hit = (cached.students || []).find(st => String(st.reg_no || '').toUpperCase() === regGuess.toUpperCase() || String(st.secure_qr_token || '').toUpperCase() === clean);
+      if (hit) {
+        const ok = hit.permit_status === 1 || hit.permit_status === 2;
+        const instantOut = { valid: ok, message: (ok ? 'VALID PERMIT: ' : 'PERMIT HELD: ') + hit.full_name + ' (' + hit.reg_no + ')', student: hit, papers: (cached.papers || []).filter(p => String(p.reg_no || '').toUpperCase() === String(hit.reg_no || '').toUpperCase()) };
+        setRes(instantOut);
+        announceResult(ok, instantOut);
+      }
+    } catch {}
+    try {
+      const out = await apiRequest('/api/invigilator/verify', { token, method: 'POST', body: JSON.stringify({ qrToken: clean, venue: 'MAIN HALL', manualOverride }) });
       setRes(out);
       announceResult(Boolean(out && out.valid), out);
     } catch (error) {
-      try { const cached = JSON.parse(localStorage.getItem('seeta_offline_roster') || '{}'); const hit = (cached.students || []).find(st => st.secure_qr_token === clean || (manualOverride && st.reg_no === clean.toUpperCase())); if (hit) { const ok = hit.permit_status === 1 || hit.permit_status === 2; setRes({ valid: ok, message: (ok ? 'OFFLINE VERIFIED: ' : 'OFFLINE HELD: ') + hit.security_serial, student: hit, papers: (cached.papers || []).filter(p => p.reg_no === hit.reg_no) }); announceResult(ok); } else { setRes({ valid: false, message: error.message }); announceResult(false); } } catch { setRes({ valid: false, message: error.message }); announceResult(false); }
+      if (!res) { setRes({ valid: false, message: error.message || 'Invalid or unregistered permit.' }); announceResult(false); }
     }
     loadSummary();
   };
@@ -51,7 +63,7 @@ export default function InvigilatorPortal({ token, name }) {
           lastScanRef.current = decodedText;
           setQrToken(decodedText);
           verifyCode(decodedText);
-          setTimeout(() => { lastScanRef.current = ''; }, 2000);
+          setTimeout(() => { lastScanRef.current = ''; }, 900);
         }
       };
       const startNativeDetectorLoop = () => {
@@ -75,10 +87,10 @@ export default function InvigilatorPortal({ token, name }) {
         } catch {}
       };
       try {
-        await html5QrCode.start(camConfig, { fps: 24, videoConstraints: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, disableFlip: false }, onDecode, () => {});
+        await html5QrCode.start(camConfig, { fps: 30, videoConstraints: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, disableFlip: false }, onDecode, () => {});
         startNativeDetectorLoop();
       } catch {
-        await html5QrCode.start({ facingMode: 'environment' }, { fps: 24, disableFlip: false }, onDecode, () => {});
+        await html5QrCode.start({ facingMode: 'environment' }, { fps: 30, disableFlip: false }, onDecode, () => {});
         startNativeDetectorLoop();
       }
     } catch (err) {
@@ -136,10 +148,7 @@ export default function InvigilatorPortal({ token, name }) {
           {cameraError && <div style={{ color: '#fca5a5', fontSize: '12px', marginTop: '8px' }}>{cameraError}</div>}
         </div>
 
-        <form onSubmit={(e) => { e.preventDefault(); verifyCode(qrToken, true); }} style={{ display: 'flex', gap: '8px' }}>
-          <select value={qrToken} onChange={e => { setQrToken(e.target.value); if (e.target.value) verifyCode(e.target.value); }} style={{ maxWidth: '170px', padding: '9px' }}><option value=''>Select Student...</option>{(catalog?.students || []).map(st => <option key={st.reg_no} value={st.reg_no}>{st.reg_no} - {st.full_name}</option>)}</select><input placeholder="Or enter Reg No manually" value={qrToken} onChange={e => setQrToken(e.target.value)} style={{ flex: 1, padding: '9px' }} />
-          <button type="submit" style={{ padding: '9px 16px', background: '#091342', color: '#fff', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: 'pointer' }}>Verify</button>
-        </form>
+        
 
         {res && (
           <div style={{ marginTop: '14px', padding: '14px', borderRadius: '6px', background: res.valid ? '#dcfce7' : res.duplicate ? '#fef9c3' : '#fee2e2', border: '2px solid ' + (res.valid ? '#16a34a' : '#dc2626') }}>
