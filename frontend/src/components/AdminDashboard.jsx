@@ -127,6 +127,12 @@ const uploadRowPhoto = async (e, idx) => {
 const applyPolicy = async (phaseName, minPercent) => {
   try { const r = await apiRequest('/api/admin/policy', { token, method: 'POST', body: JSON.stringify({ phaseName, minPercent: Number(minPercent) }) }); if (r.policy) setFeePolicy(r.policy); setMsg(r.message); load(); } catch (e) { setMsg(e.message); }
 };
+const payWebhook = async () => {
+  const reg_no = prompt('Student Reg No:'); if (!reg_no) return;
+  const amount = Number(prompt('Payment UGX:') || 0); if (!amount) return;
+  const provider = prompt('Channel (SCHOOLPAY / MTN MOMO / BANK):', 'SCHOOLPAY') || 'SCHOOLPAY';
+  try { const r = await apiRequest('/api/finance/payment-webhook', { token, method: 'POST', body: JSON.stringify({ reg_no, amount, provider }) }); setMsg(r.message); load(); } catch (e) { setMsg(e.message); }
+};
 const saveBulkModules = async (e) => {
   e.preventDefault();
   const valid = bulkMods.filter(m => m.module_code && m.module_name);
@@ -250,11 +256,12 @@ const exportCsv = () => {
           ))}
         </div>
         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-          <button type="button" onClick={openFinancePortal} style={{ background: '#0f766e', color: '#fff', border: 0, padding: '7px 11px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', cursor: 'pointer', minHeight: '34px' }}>MoMo / Bank Finance</button>
+          <button type="button" onClick={() => setShowFinance(v => !v)} style={{ background: '#0f766e', color: '#fff', border: 0, padding: '7px 11px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', cursor: 'pointer', minHeight: '34px' }}>MoMo / Bank Finance</button>
           <button type="button" onClick={exportCsv} style={{ background: '#b59a3a', color: '#091342', border: 0, padding: '7px 11px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', cursor: 'pointer', minHeight: '34px' }}>Export CSV</button>
           <button type="button" onClick={() => setShowTheme(v => !v)} style={{ background: '#f8fafc', border: '1px solid #cbd5e1', padding: '7px 11px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', cursor: 'pointer', minHeight: '34px' }}>Theme</button>
         </div>
       </div>
+
       {showFinance && <FinancePanel registry={registry} setRegistry={setRegistry} syncAndCacheRegistry={syncAndCacheRegistry} feePolicy={feePolicy} token={token} setMsg={setMsg} load={load} setShowFinance={setShowFinance} assetUrl={assetUrl} card={card} inp={inp} />}
       {showTheme && (
         <div style={{ ...card, display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
@@ -574,7 +581,7 @@ const exportCsv = () => {
                 </div>
               </div>
             </div>
-        </div>
+          </div>
         );
       })()}
     </div>
