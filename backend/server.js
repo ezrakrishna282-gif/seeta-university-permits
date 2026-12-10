@@ -42,7 +42,7 @@ const SECRET = process.env.QR_SECRET_KEY || 'seeta_uni_super_secret_2026';
   } catch (err) { console.error('Database initialization:', err.message); }
 } catch (err) { console.error('DB Init Notice:', err.message); } })();
 
-app.get('/api/public/catalog', async (req,res) => { try { const [faculties]=await pool.query('SELECT * FROM su_faculties ORDER BY faculty_name'); const [lecturers]=await pool.query('SELECT * FROM su_lecturers ORDER BY lecturer_name'); const [invigilators]=await pool.query('SELECT username,full_name FROM su_staff WHERE role="INVIGILATOR" ORDER BY full_name'); const [modules]=await pool.query('SELECT * FROM su_modules ORDER BY module_code'); const [students]=await pool.query('SELECT reg_no,full_name,faculty_name,programme FROM su_students ORDER BY full_name'); res.json({faculties,lecturers,invigilators,modules,students}); } catch(e){ res.json({faculties:[],lecturers:[],invigilators:[],modules:[],students:[]}); } }); const permitFiles = new Map();
+app.get('/api/public/catalog', async (req,res) => { const [pubStudents]=await pool.query('SELECT reg_no,full_name,faculty_name,programme,gender,academic_year,trimester,year_of_study,total_fees,amount_paid,permit_status FROM su_students'); try { const [faculties]=await pool.query('SELECT * FROM su_faculties ORDER BY faculty_name'); const [lecturers]=await pool.query('SELECT * FROM su_lecturers ORDER BY lecturer_name'); const [invigilators]=await pool.query('SELECT username,full_name FROM su_staff WHERE role="INVIGILATOR" ORDER BY full_name'); const [modules]=await pool.query('SELECT * FROM su_modules ORDER BY module_code'); const [students]=await pool.query('SELECT reg_no,full_name,faculty_name,programme FROM su_students ORDER BY full_name'); res.json({faculties,lecturers,invigilators,modules,students}); } catch(e){ res.json({faculties:[],lecturers:[],invigilators:[],modules:[],students:[]}); } }); const permitFiles = new Map();
 app.post('/api/permit/render-file', (req, res) => { const { dataUrl, filename } = req.body || {}; const m = String(dataUrl || '').match(/^data:image\/png;base64,(.+)$/); if (!m) return res.status(400).json({ error: 'Invalid permit image.' }); const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7); const safeName = String(filename || 'Seeta-Exam-Permit.png').replace(/[^A-Za-z0-9._-]/g, '_'); permitFiles.set(id, { buf: Buffer.from(m[1], 'base64'), name: safeName }); setTimeout(() => permitFiles.delete(id), 300000); res.json({ url: '/api/permit/file/' + id }); });
 app.get('/api/permit/file/:id', (req, res) => { const item = permitFiles.get(req.params.id); if (!item) return res.status(404).send('Expired'); res.setHeader('Content-Type', 'image/png'); res.setHeader('Content-Disposition', 'attachment; filename="' + item.name + '"' ); res.send(item.buf); });
 app.get('/api/public/verify-permit', async (req,res) => {
@@ -89,10 +89,10 @@ app.post('/api/portal/login', async (req,res) => {
     if(!rows.length)return res.status(401).json({error:'Invalid credentials.'});
     const s=rows[0]; return res.json({token:jwt.sign({role:panel},SECRET,{expiresIn:'8h'}),role:panel,name:s.full_name||u});
   }
-    const uNorm = u.replace(/\s+/g, ' ').trim().toUpperCase();
+      const uNorm = u.replace(/\s+/g, ' ').trim().toUpperCase();
   const pNorm = p.replace(/\s+/g, ' ').trim().toUpperCase();
-  const [allSt] = await pool.query('SELECT * FROM su_students');
-  const s = allSt.find(st => {
+  const [candRows] = await pool.query('SELECT * FROM su_students WHERE UPPER(TRIM(reg_no)) IN (?, ?) OR UPPER(TRIM(full_name)) IN (?, ?) LIMIT 5', [uNorm, pNorm, uNorm, pNorm]);
+  const s = candRows.find(st => {
     const fn = String(st.full_name || '').replace(/\s+/g, ' ').trim().toUpperCase();
     const rn = String(st.reg_no || '').replace(/\s+/g, ' ').trim().toUpperCase();
     const matchUser = (fn && fn === uNorm) || (rn && rn === uNorm);

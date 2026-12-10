@@ -50,48 +50,58 @@ useEffect(() => {
     const checkService = () => apiRequest('/api/health')
       .then(() => { if (active) setServiceStatus('ready'); })
       .catch(() => { if (active) setServiceStatus('unavailable'); });
-    checkService(); apiRequest('/api/public/catalog').then(d => { if (Array.isArray(d?.invigilators)) setInvList(d.invigilators); }).catch(() => {});
+    checkService(); apiRequest('/api/public/catalog').then(d => { if (d) { try { localStorage.setItem('seeta_public_catalog_cache', JSON.stringify(d)); } catch {} } if (Array.isArray(d?.invigilators)) setInvList(d.invigilators); }).catch(() => {});
     const timer = window.setInterval(checkService, 5000);
     return () => { active = false; window.clearInterval(timer); };
   }, []);
 
   const switchCard = (p) => { setPanel(p); setMode('LOGIN'); setMsg({ err: false, text: '' }); setUsername(''); setInvigilatorName(''); setPassword(''); setNewPassword(''); setVerifyVal(''); };
 
-  const submitForm = async (e) => {
+    const submitForm = async (e) => {
     e.preventDefault();
     setMsg({ err: false, text: '' });
+    if (mode === 'LOGIN' && panel === 'STUDENT') {
+      const uN = username.replace(/\s+/g, ' ').trim().toUpperCase();
+      const pN = password.replace(/\s+/g, ' ').trim().toUpperCase();
+      try {
+        const regCache = JSON.parse(localStorage.getItem('seeta_admin_registry_cache') || 'null');
+        const catCache = JSON.parse(localStorage.getItem('seeta_public_catalog_cache') || 'null');
+        const offCache = JSON.parse(localStorage.getItem('seeta_offline_roster') || 'null');
+        const poolSt = [...(regCache?.students || []), ...(offCache?.students || []), ...(catCache?.students || [])];
+        const poolPp = [...(regCache?.papers || []), ...(offCache?.papers || [])];
+        const hit = poolSt.find(st => {
+          const fn = String(st.full_name || '').replace(/\s+/g, ' ').trim().toUpperCase();
+          const rn = String(st.reg_no || '').replace(/\s+/g, ' ').trim().toUpperCase();
+          return ((fn && fn === uN) || (rn && rn === uN)) && (pN === rn || (fn && pN === fn));
+        });
+        if (hit) {
+          const hp = poolPp.filter(x => String(x.reg_no || '').trim().toUpperCase() === String(hit.reg_no || '').trim().toUpperCase());
+          const existingInst = JSON.parse(localStorage.getItem('seeta_instant_permit_' + String(hit.reg_no).trim().toUpperCase()) || 'null');
+          if (!existingInst) {
+            localStorage.setItem('seeta_instant_permit_' + String(hit.reg_no).trim().toUpperCase(), JSON.stringify({ student: hit, papers: hp }));
+          }
+          setAuth({ token: 'instant-student', role: 'STUDENT', regNo: hit.reg_no, name: hit.full_name });
+          apiRequest('/api/portal/login', { method: 'POST', body: JSON.stringify({ panel, username, password }) }).then(d => {
+            if (d?.permitData && d?.regNo) {
+              try { localStorage.setItem('seeta_instant_permit_' + String(d.regNo).trim().toUpperCase(), JSON.stringify(d.permitData)); } catch {}
+            }
+            if (d?.token) setAuth(d);
+          }).catch(() => {});
+          return;
+        }
+      } catch {}
+    }
     const url = mode === 'LOGIN' ? '/api/portal/login' : mode === 'CHANGE' ? '/api/portal/change-password' : '/api/portal/forgot-password';
     const body = mode === 'LOGIN' ? { panel, username, password, invigilatorName } : mode === 'CHANGE' ? { panel, username, currentPassword: password, newPassword } : { panel, username, verificationValue: verifyVal, newPassword };
     try {
       const data = await apiRequest(url, { method: 'POST', body: JSON.stringify(body) });
-            if (mode === 'LOGIN') {
+      if (mode === 'LOGIN') {
         if (data?.permitData && data?.regNo) {
           try { localStorage.setItem('seeta_instant_permit_' + String(data.regNo).trim().toUpperCase(), JSON.stringify(data.permitData)); } catch {}
         }
         setAuth(data);
-      }
-      else { setMsg({ err: false, text: data.message }); setPassword(''); setNewPassword(''); }
-        } catch (error) {
-      if (mode === 'LOGIN' && panel === 'STUDENT') {
-        try {
-          const cached = JSON.parse(localStorage.getItem('seeta_admin_registry_cache') || 'null');
-          const uN = username.replace(/\s+/g, ' ').trim().toUpperCase();
-          const pN = password.replace(/\s+/g, ' ').trim().toUpperCase();
-          const hit = (cached?.students || []).find(st => {
-            const fn = String(st.full_name || '').replace(/\s+/g, ' ').trim().toUpperCase();
-            const rn = String(st.reg_no || '').replace(/\s+/g, ' ').trim().toUpperCase();
-            return ((fn && fn === uN) || (rn && rn === uN)) && (pN === rn || (fn && pN === fn));
-          });
-          if (hit) {
-            const hp = (cached?.papers || []).filter(x => String(x.reg_no || '').trim().toUpperCase() === String(hit.reg_no || '').trim().toUpperCase());
-            localStorage.setItem('seeta_instant_permit_' + String(hit.reg_no).trim().toUpperCase(), JSON.stringify({ student: hit, papers: hp }));
-            setAuth({ token: 'offline-student', role: 'STUDENT', regNo: hit.reg_no, name: hit.full_name });
-            return;
-          }
-        } catch {}
-      }
-      setMsg({ err: true, text: error.message || 'Cannot connect to the service.' });
-    }
+      } else { setMsg({ err: false, text: data.message }); setPassword(''); setNewPassword(''); }
+    } catch (error) { setMsg({ err: true, text: error.message || 'Cannot connect to the service.' }); }
   };
 
   const Watermark = () => (
