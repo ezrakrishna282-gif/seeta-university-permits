@@ -1,4 +1,4 @@
-const CACHE = 'seeta-permits-mobv3-202612101957' + Date.now();
+const CACHE = 'seeta-permits-fullsync-202612102001' + Date.now();
 self.addEventListener('install', e => { self.skipWaiting(); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
