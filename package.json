@@ -11,7 +11,7 @@
   "build": {
     "appId": "ug.ac.seeta.exampermits",
     "productName": "Seeta University Exam Permits",
-    "icon": "build/seeta-logo.ico",
+    "icon": "build/seeta-logo.png",
     "asar": true,
     "asarUnpack": [
       "node_modules/sql.js/dist/sql-wasm.wasm"
@@ -28,7 +28,7 @@
           ]
         }
       ],
-      "icon": "build/seeta-logo.ico"
+      "icon": "build/seeta-logo.png"
     },
     "nsis": {
       "oneClick": false,
