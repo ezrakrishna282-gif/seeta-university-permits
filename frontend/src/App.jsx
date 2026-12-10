@@ -12,7 +12,7 @@ class SafeBoundary extends React.Component {
     return this.props.children;
   }
 }
-export default function App() { const [showSplash, setShowSplash] = React.useState(false); React.useEffect(() => { const t = setTimeout(() => setShowSplash(false), 400); return () => clearTimeout(t); }, []);
+export default function App() { const [showSplash, setShowSplash] = React.useState(true); React.useEffect(() => { const t = setTimeout(() => setShowSplash(false), 250); return () => clearTimeout(t); }, []);
   const [auth, setAuth] = useState(null);
 const speakPublicVerify = (d) => {
   try {
